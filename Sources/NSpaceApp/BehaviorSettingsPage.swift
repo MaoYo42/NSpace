@@ -35,9 +35,11 @@ final class BehaviorSettingsPage: NSObject, SettingsPage {
         let blank = checkRow("settings.behavior.doubleClickBlank",
             checked: Preferences.doubleClickBlank, action: #selector(doubleClickBlankChanged(_:)))
 
-        // M26：列表视图按「年/月」分组（默认开，日期排序时生效）
-        let grouping = checkRow("settings.behavior.listGrouping",
-            checked: Preferences.listGrouping, action: #selector(listGroupingChanged(_:)))
+        // 分组维度（QSpace 语义）：替代原来的「使用分组」勾选——维度与排序键解耦
+        let grouping = popupRow("settings.behavior.grouping",
+            optionKeys: GroupDimension.allCases.map(\.titleKey),
+            selectedTag: GroupDimension.allCases.firstIndex(of: Preferences.groupingDimension) ?? 0,
+            action: #selector(groupingDimensionChanged(_:)))
 
         // M28：聚焦搜索按使用习惯智能排序（默认开）
         let smartSearch = checkRow("settings.behavior.smartSearchSort",
@@ -204,8 +206,10 @@ final class BehaviorSettingsPage: NSObject, SettingsPage {
         Preferences.doubleClickBlank = sender.state == .on
     }
 
-    @objc private func listGroupingChanged(_ sender: NSButton) {
-        Preferences.listGrouping = sender.state == .on
+    @objc private func groupingDimensionChanged(_ sender: NSPopUpButton) {
+        let dims = GroupDimension.allCases
+        guard dims.indices.contains(sender.indexOfSelectedItem) else { return }
+        Preferences.groupingDimension = dims[sender.indexOfSelectedItem]
         NotificationCenter.default.post(name: .nspaceGroupingChanged, object: nil)  // 打开窗格即时重组
     }
 

@@ -3355,6 +3355,57 @@ enum UISelfTest {
         record(listVC.uiTestGroupHeaderCount == 0 && listVC.uiTestRowCount == 6 && !listVC.uiTestGroupingActive,
                "M26 关闭分组组头数==0 恢复单线（头\(listVC.uiTestGroupHeaderCount) 行\(listVC.uiTestRowCount)）")
 
+        // ⑥ 维度分组（QSpace 语义）：分组与排序键解耦，可独立选种类/扩展名/大小/上次打开。
+        // 纯逻辑层验证——直接构造 FileItem，不走真实文件嗅探，确定性且不重建 UI。
+        func dimItem(_ name: String, dir: Bool = false, size: Int64? = nil,
+                     type: String?) -> FileItem {
+            FileItem(url: box.appendingPathComponent(name), name: name, isDirectory: dir,
+                     isPackage: false, isSymlink: false, isHidden: false, size: size,
+                     modified: fixedNow, created: fixedNow, added: fixedNow, contentTypeID: type)
+        }
+        let dimItems: [FileItem] = [
+            dimItem("Folder", dir: true, type: nil),
+            dimItem("a.png", size: 10, type: "public.png"),
+            dimItem("b.png", size: 200_000, type: "public.png"),
+            dimItem("c.txt", size: 5_000_000, type: "public.plain-text"),
+            dimItem("d.zip", size: 200_000_000, type: "public.zip-archive"),
+            dimItem("Makefile", size: 0, type: "public.plain-text"),
+        ]
+        let nameSort = SortSpec(key: .name, ascending: true)
+
+        // 种类：文件夹 → 图像 → 压缩包 → 文档（固定语义序），且**按名称排序照样分组**（本轮核心变化）
+        let byKind = FileGrouping.buckets(dimItems, dimension: .kind, sort: nameSort, ascending: true)
+        let kindTitles = [L10n.t("group.kind.folder"), L10n.t("group.kind.image"),
+                          L10n.t("group.kind.archive"), L10n.t("group.kind.document")]
+        record(byKind.map(\.title) == kindTitles,
+               "分维度 种类分组：文件夹在前、名称排序也生效（得 \(byKind.map(\.title))）")
+
+        // 扩展名：同名扩展合并、无扩展名单列且恒末位
+        let byExt = FileGrouping.buckets(dimItems, dimension: .ext, sort: nameSort, ascending: true)
+        record(byExt.count == 4 && byExt.first(where: { $0.key == "e:png" })?.indices.count == 2
+               && byExt.last?.key == "e:\u{FFFF}",
+               "分维度 扩展名分组：png 合并 2 项、无扩展名末位（得 \(byExt.map(\.title))）")
+
+        // 大小：零字节 → <100KB → 100KB-1MB → 1-10MB → >100MB，目录「未计算」末位
+        let bySize = FileGrouping.buckets(dimItems, dimension: .size, sort: nameSort, ascending: true)
+        record(bySize.map(\.key) == ["s0", "s1", "s2", "s3", "s5", "s6"],
+               "分维度 大小分档：五档有序且目录归未计算（得 \(bySize.map(\.key))）")
+
+        // 上次打开：有访问记录归相对桶，无记录归「从未打开」
+        let priorAccess = FileGrouping.lastAccess
+        FileGrouping.lastAccess = { url in
+            url.lastPathComponent == "a.png" ? fixedNow : nil
+        }
+        let byOpen = FileGrouping.buckets(dimItems, dimension: .lastOpened, sort: nameSort, ascending: true)
+        FileGrouping.lastAccess = priorAccess
+        record(byOpen.count == 2 && byOpen.first?.key == "g0-today" && byOpen.last?.key == "__noopen__",
+               "分维度 上次打开：有记录归今天、无记录归从未打开（得 \(byOpen.map(\.key))）")
+
+        // 跟随排序（旧行为）：名称排序时不分组——降级兼容不能因新维度而变
+        let autoGroups = FileGrouping.buckets(dimItems, dimension: .automatic, sort: nameSort, ascending: true)
+        record(autoGroups.count == 1 && autoGroups[0].key == "__all__",
+               "分维度 跟随排序不分组：名称排序仍单线（得 \(autoGroups.map(\.key))）")
+
         // 收尾：恢复偏好/排序/时钟、清夹具
         Preferences.listGrouping = hadGrouping
         FileGrouping.nowProvider = priorNowProvider
@@ -3420,7 +3471,9 @@ enum UISelfTest {
                      isHidden: false, size: nil, modified: dt, created: dt, added: dt, contentTypeID: nil)
         }
         let scrambled = [dirItem(date(2026, 6, 16)), dirItem(date(2026, 6, 15)), item(date(2026, 6, 17))]
-        let gsDesc = FileGrouping.buckets(scrambled, key: .dateModified, ascending: false).map(\.key)
+        let gsDesc = FileGrouping.buckets(scrambled, dimension: .dateModified,
+                                          sort: SortSpec(key: .dateModified, ascending: false),
+                                          ascending: false).map(\.key)
         record(gsDesc.first == "g0-today",
                "I-49 foldersFirst 下组仍按新近排：今天(仅文件)在最前不被文件夹桶挤到末尾（得 \(gsDesc)）")
     }

@@ -385,9 +385,9 @@ final class FileListViewController: NSViewController, FileRevealTarget {
 
     // MARK: 分组换算（M26）——组键/桶划分委托 FileGrouping（列表/图标共用真源）；本层只管展示行序与视图态
 
-    /// 分组是否生效：偏好开 且 当前排序键为日期类
+    /// 分组是否生效：当前维度非「不分组」（automatic 下还要求排序键为日期类）
     private var groupingActive: Bool {
-        FileGrouping.active(model.sort)
+        FileGrouping.active(dimension: Preferences.groupingDimension, sort: model.sort)
     }
 
     static func isDateKey(_ k: SortSpec.Key) -> Bool { FileGrouping.isDateKey(k) }
@@ -401,7 +401,10 @@ final class FileListViewController: NSViewController, FileRevealTarget {
             filterPill.isHidden = true
             return
         }
-        let groups = FileGrouping.buckets(model.items, key: model.sort.key, ascending: model.sort.ascending)
+        let groups = FileGrouping.buckets(model.items,
+                                          dimension: Preferences.groupingDimension,
+                                          sort: model.sort,
+                                          ascending: model.sort.ascending)
         var titles: [String: String] = [:]
         for g in groups { titles[g.key] = g.title }
         // 过滤态失效自愈：被过滤组已不存在（换目录/排序键）→ 清过滤
@@ -743,9 +746,18 @@ final class FileListViewController: NSViewController, FileRevealTarget {
     @objc func toggleHiddenFiles(_ sender: Any?) { model.includeHidden.toggle() }
     @objc func refresh(_ sender: Any?) { model.reload() }
 
-    /// 使用分组开关（显示菜单）：翻转偏好并广播，所有列表窗格重组即时生效
+    /// 分组开关（快捷键 / 旧的「使用分组」菜单项）：在「不分组 ↔ 上次用过的维度」之间切换。
+    /// 想指定维度走 `setGroupingDimension`（视图 → 分组 子菜单）。
     @objc func toggleGrouping(_ sender: Any?) {
         Preferences.listGrouping.toggle()
+        NotificationCenter.default.post(name: .nspaceGroupingChanged, object: nil)
+    }
+
+    /// 选一个分组维度（子菜单各项共用一个 action，靠 tag 区分）
+    @objc func setGroupingDimension(_ sender: Any?) {
+        guard let item = sender as? NSMenuItem,
+              GroupDimension.allCases.indices.contains(item.tag) else { return }
+        Preferences.groupingDimension = GroupDimension.allCases[item.tag]
         NotificationCenter.default.post(name: .nspaceGroupingChanged, object: nil)
     }
 
@@ -924,6 +936,12 @@ extension FileListViewController: @preconcurrency NSMenuItemValidation {
             return single
         case #selector(toggleGrouping(_:)):
             menuItem.state = Preferences.listGrouping ? .on : .off
+            return true
+        case #selector(setGroupingDimension(_:)):
+            let dims = GroupDimension.allCases
+            if dims.indices.contains(menuItem.tag) {
+                menuItem.state = dims[menuItem.tag] == Preferences.groupingDimension ? .on : .off
+            }
             return true
         // 废纸篓里禁掉「把活文件放进来」的动作（Finder 同样禁用）。废纸篓可浏览之后
         // 这些入口才第一次可达：放进来的文件既无撤销、也无「放回原处」元数据，

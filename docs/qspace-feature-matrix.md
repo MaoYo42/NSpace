@@ -24,7 +24,7 @@
 |---|---|---|---|
 | 三视图（列表/图标/分栏） | `as_list_view` `as_icons_view` `as_columns_view` | 三视图齐（列表 1224 行 / 图标 974 / 分栏 856） | ✅ |
 | 列显隐 + 列宽持久化 | `visibleColumns` `columnWidths` | 列宽已进会话（G1，弹性首列除外）；列显隐仍是全局偏好 | 🟡 列宽 ✅ / 显隐待下沉 |
-| 分组（9 种：类型/应用/日期×4/大小/标签/无） | `group_by_*` 9 条命令 | 仅按日期（年/月）分组 | 🟡 分组维度少 |
+| 分组（9 种：类型/应用/日期×4/大小/标签/无） | `group_by_*` 9 条命令 | 9 种里 7 种：种类/应用程序/上次打开/添加/修改/创建/大小/扩展名 + 不分组；维度与排序解耦（v0.23.0） | 🟡 缺「标签」（无标签体系）与「管理种类」自定义规则 |
 | 图标大小档位（lod） | `lod` / `zoom_in` `zoom_out` | `DisplayZoom` + ⌘滚轮 | ✅ |
 | 侧预览（每列可开、宽度记忆） | `sidePreviews` `sidePreviewWidths` `right_preview` `bottom_preview` | 无 | ❌ |
 | 列表「简要信息」行 | `showBriefInfos` `showBriefInfoSizes` | 无 | ❌ |

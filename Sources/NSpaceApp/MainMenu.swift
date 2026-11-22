@@ -189,6 +189,20 @@ enum MainMenu {
                                             action: #selector(FileListViewController.toggleGrouping(_:)),
                                             keyEquivalent: "")
         KeyBindings.apply("toggleGrouping", to: groupingItem)
+        // 分组维度子菜单（QSpace 语义：分组是独立选择，不必先按日期排序）。
+        // 各项共用 setGroupingDimension:，靠 tag 区分——所有列表/图标窗格同步重组。
+        let groupParent = NSMenuItem(title: L10n.t("menu.grouping"), action: nil, keyEquivalent: "")
+        let groupSub = NSMenu()
+        for (i, dim) in GroupDimension.allCases.enumerated() {
+            if dim.startsMenuSection { groupSub.addItem(.separator()) }
+            let item = NSMenuItem(title: L10n.t(dim.titleKey),
+                                  action: #selector(FileListViewController.setGroupingDimension(_:)),
+                                  keyEquivalent: "")
+            item.tag = i
+            groupSub.addItem(item)
+        }
+        groupParent.submenu = groupSub
+        viewMenu.addItem(groupParent)
         let refreshItem = viewMenu.addItem(withTitle: L10n.t("menu.refresh"),
                          action: #selector(FileListViewController.refresh(_:)), keyEquivalent: "")
         KeyBindings.apply("refresh", to: refreshItem)

@@ -34,6 +34,9 @@ final class FileOpsCoordinator {
 
     /// 记一次访问（打开文件/进入文件夹）——供聚焦搜索按使用习惯排序。actor 异步提交，发后不等。
     func recordAccess(_ url: URL) {
+        // 分组「上次打开日期」维度与 frecency 同源：先同步记进内存映射（分组是同步渲染，
+        // 等不到 actor 往返），再异步落盘
+        FileGrouping.noteAccess(url, at: Date())
         guard let store = frecencyStore else { return }
         Task { await store.record(url) }
     }

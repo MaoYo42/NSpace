@@ -158,6 +158,12 @@ require_pass "M26 组头是背景条不可折叠"
 require_pass "M26 仅显示此组表仅剩该组+药丸可见，显示全部还原"
 require_pass "M26 跨组重排序后选中按 URL 仍在"
 require_pass "M26 关闭分组组头数==0 恢复单线"
+# 分组维度（QSpace 语义）：分组与排序键解耦
+require_pass "分维度 种类分组"
+require_pass "分维度 扩展名分组"
+require_pass "分维度 大小分档"
+require_pass "分维度 上次打开"
+require_pass "分维度 跟随排序不分组"
 
 # I-39 回归：⌘↑/⌘↓ 互逆导航（上层自动选中来源子目录 / 下层选中驱动优先 / 无选中回退历史 / 守卫吞键）
 require_pass "I-39 ⌘↑ 上层后自动选中来源子目录"

@@ -49,6 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Theme.applyAppearance()   // 外观：启动即套明暗模式（跟随系统/浅色/深色）
         // M28：使用习惯学习排序——搜索面板共享同一 frecencyStore（全应用记账在各窗口 coordinator）
         SearchPanelController.shared.frecencyStore = frecencyStore
+        // 分组「上次打开日期」维度：把 frecency 的最近访问时刻 prime 进分组逻辑，
+        // 否则该维度永远只有一个「从未打开」桶（快照是异步拉的，分组是同步渲染的）
+        Task { @MainActor in
+            let snapshot = await frecencyStore.snapshot()
+            FileGrouping.primeAccess(snapshot.mapValues(\.lastAccess))
+        }
         // I-25 反向直达：Finder 右键"服务 → 用 NSpace 打开"（默认程序被 macOS 27 锁死后的正道）
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()

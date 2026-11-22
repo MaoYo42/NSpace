@@ -407,12 +407,17 @@ final class FileIconGridViewController: NSViewController, FileRevealTarget {
 
     // MARK: 分组换算（M26 v2）——section↔model 下标映射唯一真源
 
-    private var groupingActive: Bool { FileGrouping.active(model.sort) }
+    private var groupingActive: Bool {
+        FileGrouping.active(dimension: Preferences.groupingDimension, sort: model.sort)
+    }
 
     /// 依当前 model.items（reader 已排序）重建 section 序列 + 刷过滤药丸。
     private func rebuildSections() {
         if groupingActive {
-            var gs = FileGrouping.buckets(model.items, key: model.sort.key, ascending: model.sort.ascending)
+            var gs = FileGrouping.buckets(model.items,
+                                          dimension: Preferences.groupingDimension,
+                                          sort: model.sort,
+                                          ascending: model.sort.ascending)
             if let only = groupFilterKey, !gs.contains(where: { $0.key == only }) { groupFilterKey = nil }
             if let only = groupFilterKey { gs = gs.filter { $0.key == only } }
             sections = gs
@@ -465,6 +470,14 @@ final class FileIconGridViewController: NSViewController, FileRevealTarget {
 
     @objc func toggleGrouping(_ sender: Any?) {
         Preferences.listGrouping.toggle()
+        NotificationCenter.default.post(name: Notification.Name.nspaceGroupingChanged, object: nil)
+    }
+
+    /// 选一个分组维度（视图 → 分组 子菜单；与列表视图同一套 tag 约定）
+    @objc func setGroupingDimension(_ sender: Any?) {
+        guard let item = sender as? NSMenuItem,
+              GroupDimension.allCases.indices.contains(item.tag) else { return }
+        Preferences.groupingDimension = GroupDimension.allCases[item.tag]
         NotificationCenter.default.post(name: Notification.Name.nspaceGroupingChanged, object: nil)
     }
 
@@ -759,6 +772,12 @@ extension FileIconGridViewController: @preconcurrency NSMenuItemValidation {
             return !TrashLocation.isInsideTrash(model.directory)
         case #selector(toggleGrouping(_:)):
             menuItem.state = Preferences.listGrouping ? .on : .off
+            return true
+        case #selector(setGroupingDimension(_:)):
+            let dims = GroupDimension.allCases
+            if dims.indices.contains(menuItem.tag) {
+                menuItem.state = dims[menuItem.tag] == Preferences.groupingDimension ? .on : .off
+            }
             return true
         default:
             return true

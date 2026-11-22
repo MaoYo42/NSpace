@@ -42,11 +42,44 @@ enum Preferences {
         set { d.set(newValue, forKey: "visibleColumns") }
     }
 
-    /// 列表视图按「年/月」分组（M26；默认开——用户预期日期排序即见分组）。
-    /// 仅当排序键为日期类（dateModified/created/added）时生效；非日期键或关闭 → 单线长列表。
+    /// 分组维度（QSpace 语义：独立选择，与排序键解耦）。
+    /// 旧键 `listGrouping`（Bool）继续可读写，映射到 `automatic` / `none`——老档案与旧调用点不必迁移。
+    static var groupingDimension: GroupDimension {
+        get {
+            // 没存过维度：沿用旧布尔偏好的默认（开 → 跟随排序）
+            if let raw = d.string(forKey: "groupingDimension"),
+               let dim = GroupDimension(rawValue: raw) { return dim }
+            let legacyOn = d.object(forKey: "listGrouping") as? Bool ?? true
+            return legacyOn ? .automatic : .none
+        }
+        set {
+            d.set(newValue.rawValue, forKey: "groupingDimension")
+            if newValue != .none { lastNonNoneGrouping = newValue }
+        }
+    }
+
+    /// 「上次用过的分组维度」——供 ⌃⌘G 这类开关一键回到用户惯用维度
+    static var lastNonNoneGrouping: GroupDimension {
+        get {
+            if let raw = d.string(forKey: "lastNonNoneGrouping"),
+               let dim = GroupDimension(rawValue: raw), dim != .none { return dim }
+            return .automatic
+        }
+        set { d.set(newValue.rawValue, forKey: "lastNonNoneGrouping") }
+    }
+
+    /// 兼容旧调用点：true = 有分组（automatic），false = 不分组。
+    /// 注意 getter 语义是「当前是否有分组生效」，不再表示「日期排序时是否分组」。
     static var listGrouping: Bool {
-        get { d.object(forKey: "listGrouping") as? Bool ?? true }
-        set { d.set(newValue, forKey: "listGrouping") }
+        get { groupingDimension != .none }
+        set {
+            if newValue {
+                if groupingDimension == .none { groupingDimension = lastNonNoneGrouping }
+            } else if groupingDimension != .none {
+                lastNonNoneGrouping = groupingDimension
+                groupingDimension = .none
+            }
+        }
     }
 
     /// 聚焦搜索按使用习惯智能排序（M28，Listary 式 frecency + 匹配质量融合）。默认开；

@@ -232,6 +232,8 @@
   `SessionTab` 增 `visibleColumns` / `groupBy` / `columnWidths` / `lod` / `sidePreview` / `histories(含 scr_y)`；`SessionWindow` 增 `layoutFactors` / `sidebarWidth` / 四条 UI 带开关。  
   验收：重开恢复列宽与分组；旧 `session.json` 缺字段走默认不炸（迁移单测）。
   **进度（2026-11-22，G1 第一批）**：`columnWidths` + `scrollY` 已落地并端到端验证（列宽 96 破坏为 52 → 恢复 96；/usr/lib 滚动 109 → 109）。旧档案兼容有 `SessionTabMigrationTests` 5 条钉住。两条已踩的坑：①**弹性首列不入会话**（`firstColumnOnlyAutoresizingStyle` 会把 name 列拉伸，记了也留不住，用户会以为记忆坏了）②**滚动恢复要等异步目录加载**（50ms × 30 次重试，否则被夹到 0）。**剩余**：`visibleColumns`/`groupBy` 仍全局偏好需下沉、`histories` 带滚动位置（=Q-4）、`sidePreview` 宽度（依赖侧预览功能本身）。
+  **进度（2026-11-22，v0.23.0）**：`groupBy` 的**能力**已齐（10 个维度、与排序解耦），但仍是**全局偏好**而非 per-tab。per-tab 化的收益（一个窗格按种类、另一个按日期）小于困惑成本（同一份文件在两个窗格里的分组不一致，多数用户会当 bug），暂留全局；真要做按"tab 存 override，nil 回落全局"实现。
+  分组维度的两个语义决定：①日期维度**只有排序键本身就是该日期时才跟随排序方向**，否则固定新近在前（自测抓到："按名称排序 + 上次打开"会让「从未打开」跑到最前）②「上次打开」用 frecency 记录而非 Spotlight（`kMDItemLastUsedDate` 读不到），所以是"NSpace 记录的最近访问"，未记录归「从未打开」——不做系统级假承诺。
 - ⬜ **Q-3 统一命令注册表**（证据 §4.6 / §6③）  
   新建 `CommandRegistry`（id / titleKey / validate / perform / defaultKey / 菜单归位），菜单栏、右键、快捷键、`nspace://` 全部由它渲染；`MainMenu.swift` 与 `FileContextMenuBuilder.swift` 的手写项下沉为注册条目。  
   验收：新增命令只改一处；同一命令在菜单栏与右键的 enabled 状态一致（断言）；现有 46 条键位零回归。
