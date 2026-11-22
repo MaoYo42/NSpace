@@ -17,12 +17,14 @@
 ## 待办（按里程碑排队）
 
 ### M5 侧边栏 ✅（v0.5.0）
+
 - ⬜ 左侧边栏（NSOutlineView source list，可折叠分组，⌘⌥S 显示/隐藏）
 - ⬜ 起始位置分组：桌面/文稿/下载/应用程序/个人/iCloud Drive
 - ⬜ 自定义书签：拖入文件夹、排序、重命名、删除、分组（BookmarkStore 胶囊，JSON 持久化）
 - ⬜ 磁盘/设备分组：挂载卷列表、可用空间、推出按钮（VolumeInfo 胶囊）
 
 ### M6 文件操作 UI ✅（v0.5.0，Quick Look 项归 M8）
+
 - ⬜ 右键菜单：打开/打开方式/重命名/拷贝/剪切/粘贴/移到废纸篓/新建文件夹/显示简介/快速查看/在终端打开/显示包内容
 - ⬜ **⌘⇧C 拷贝路径**（用户点名）
 - ⬜ 剪贴板复制/剪切/粘贴（⌘C/⌘X/⌘V，剪切态行变暗）
@@ -33,26 +35,31 @@
 - ⬜ 冲突面板（替换/跳过/两者保留/合并 + 应用到全部，原位 sheet）
 
 ### M7 拖拽 + 暂存架 ✅（v0.6.0）
+
 - ⬜ **拖动移动/复制文件**（用户点名）：窗格间、与 Finder/其他 App 互拖，⌥=复制、同卷默认移动、跨卷复制
 - ⬜ 拖到面包屑分段投放；spring-loaded 悬停进入文件夹
-- ⬜ 暂存架：侧栏区 + 浮动面板，拖入暂存、批量复制/移动到活动窗格、AirDrop、移除、跨启动持久化（StashStore 胶囊）
+- <u>⬜ 暂存架：侧栏区 + 浮动面板，拖入暂存、批量复制/移动到活动窗格、AirDrop、移除、跨启动持久化（StashStore 胶囊）</u>
 
-### M8 预览与信息 ✅（v0.7.0）
-- ⬜ **Space 多格式预览**（用户点名）：QLPreviewPanel，图片/视频/PDF/Office/代码等系统支持的全部格式；方向键跟随选择连续预览；多选预览
+### <u>M8 预览与信息 ✅（v0.7.0）</u>
+
+- <u>⬜ </u>**<u>Space 多格式预览</u>**<u>（用户点名）：QLPreviewPanel，图片/</u>视频/PDF/Office/代码等系统支持的全部格式；方向键跟随选择连续预览；多选预览
 - ⬜ 显示简介窗口（⌘I）
 - ⬜ 打开方式子菜单（列出全部可用 App+默认标注）
 
 ### M9 视图模式 ✅（v0.7.0）
+
 - ⬜ 图标网格视图 ⌘1（NSCollectionView，图标大小滑块）
 - ⬜ 列表视图 ⌘2（现有）/ 分栏 Miller columns ⌘3
 
 ### M10 实时刷新 + 性能收口 ✅（v0.6.0）
+
 - ⬜ FSEvents 自动刷新（DirectoryWatch 胶囊，≤0.5s；后台标签/窗格挂起——北极星）
 - ⬜ 按需文件夹大小计算（FolderSize 胶囊）
 - ⬜ 逐文件精确图标/QuickLook 缩略图升级（IconThumb 胶囊，LRU，滚出取消）
 - ⬜ **底部状态栏**（用户点名）：N 项/已选 M 项/可用空间
 
 ### M11 打磨 + Finder 集成 ✅（v0.7.0；子项见下）
+
 - ✅ **设置窗口 + ⌘, 快捷键**（用户点名，已完成含"设为默认"按钮）
 - ✅ 会话恢复：窗口/布局/窗格/标签/路径/排序/视图模式（v0.7.0）
 - ✅ 设为默认文件夹打开程序 + open-URL 文件→父目录+选中（I-15 LS 死注册已清，待用户真机点击确认）
@@ -60,22 +67,26 @@
 - ✅ README（v0.7.0）
 
 ### M12 聚焦搜索 ✅（v0.7.0，含隐藏文件通道）
+
 - ⬜ 聚焦搜索面板（QSpace 式浮层，⌥⌘F 全局 / ⌘F 当前目录起）：关键词即输即搜，名称/内容/注释三个勾选，种类过滤（全部/文稿/图片/视频…），范围切换（全局 / 当前文件夹）
 - ⬜ Spotlight 引擎（NSMetadataQuery）：名称+内容+注释搜索，结果列（名称/大小/修改日期），双击打开、回车定位到窗格、右键基本操作
 - ⬜ **隐藏文件搜索（超越 QSpace）**：Spotlight 不索引隐藏/点文件——自建递归文件名扫描引擎作补充通道，面板加"包含隐藏文件"开关，两通道结果合并去重
 - ⬜ 结果流式呈现+可取消；搜索中窗格零卡顿（后台执行）
 
 ### M13 标签架构重构（用户点名，2026-08-25）✅（会话恢复适配随 M11 收尾）
+
 - ⬜ **窗口级工作区标签**（QSpace 语义修正）：标签对象=整个分屏布局而非窗格。原生 NSWindow tabbing：⌘T 新工作区标签、⌘W 关闭标签、标签可拖出成窗、"+"按钮；标题"活动目录 | 其他窗格目录"
 - ⬜ 窗格内标签栏改为默认隐藏 + 菜单"显示窗格标签栏"开关（对齐 QSpace 可选项）；窗格标签快捷键让位：⌥⌘T 新建/⌥⌘W 关闭
 - ⬜ 会话恢复（SessionStore）结构同步适配窗口级标签
 
 ### M14 暂存架重构 + 全局图标化 ✅（v0.7.0；横切图标化排查持续）
+
 - 🐛 暂存架空间太小：挤在侧栏分组里、操作是文字行（"复制到当…"截断）——重做成 QSpace 式**侧栏顶部专区**：固定充足高度、暂存项为大图标卡片（图标+名称+每项下拉菜单）、多项可滚动
 - 🐛 **隐性语义 < 显性文字（违反设计原则）**：操作按钮用文字描述占地且耗认知——全部改为纯图标+tooltip（复制/移动/AirDrop/清空 = SF Symbols 图标竖排条）
 - ✅ 横切排查完毕（v0.10.0）：进度窗/侧栏已图标化；冲突面板按 FG-1 保留文字（无共识符号不造歧义图标）
 
 ### M15 UX 闭环补全 ✅（v0.10.0 收尾）
+
 - ✅ 操作成功零反馈：拷贝/剪切/拷贝路径/添加书签 → L1 轻量吐司 2s 隐退（方法论三级通知）
 - ✅ 无显式"添加书签"入口：右键菜单加"添加到书签"（选中含目录才出现），成功吐司
 - ✅ "在终端打开"打开的是 Terminal 而非用户默认的 iTerm：改 iTerm 优先
@@ -84,6 +95,7 @@
 - ✅ 操作吐司补全：移动/复制完成、暂存入架、推出卷、压缩/解压完成（v0.10.0）
 
 ### v0.8.0 并发批次 ✅（2026-08-26 已合并发版）
+
 - ✅ **归档**（archive）：压缩 zip/tar.gz+密码/解压 20+格式/解压包裹语义/右键"压缩N项/解压/解压到…"/归档设置页
 - ✅ **使用习惯+打开模式+权限**（behavior）：Enter/Backspace 行为、拖放默认行为、默认排序、双击空白上层、**窗格标签上限超限覆盖最老**、外部打开到新标签、权限页 FDA 检测+启动自动唤起引导
 - ✅ **外观**（appearance）：跟随系统/浅/深、主题色色板、列表字号、活动窗格高亮开关、非活动窗格暗化
@@ -146,7 +158,9 @@
 - ✅（v0.9.3）**FDA 引导补全**（用户问"为什么不自动添加"）：macOS 禁止任何 App 自行开启 FDA 开关；"别人软件的自动添加"=访问受保护目录触发 TCC 自动入列（NSpace 已具备，探测已前置到"打开系统设置"点击时）。权限页文案改为直说"已在列表中，拨开关即可，无需点＋"。
 - ✅（v0.9.3）**I-21 ⌘W 三连**（2026-08-26 用户报告）：①关最后窗口后 Dock 点不开——补 applicationShouldHandleReopen 无窗即开新窗；②⌘W 应先关上层浮窗——改路由 AppDelegate.closeTopmost（目标=key/z 序最顶可见窗；设置/任务/搜索等浮层优先，主窗才关工作区标签）；③关 tab 回退到上一个活跃 tab——WorkspaceManager 加 MRU 历史。自动化闭环：UISelfTest 场景 6 三断言 + I-19 面板断言入 ui-smoke（30 断言全绿）。
 
+
 ### M22 版本可见 + GitHub 热更新 ✅（v0.10.0；真机端到端待首个 GitHub Release 发布后手验）
+
 - 甲板显眼处常驻版本徽章（vX.Y.Z 药丸）；有新版时徽章亮 ↑ 并可点
 - UpdateEngine 胶囊：检查（GitHub Releases API，feed 外部化进 Preferences 可配）→ 下载 zip 资产 → 校验 → 原子替换 .app → 提示重启；无更新源/无网络优雅降级
 - 每日自动检查（可关）+ 设置页手动"检查更新"
@@ -180,7 +194,7 @@
 - ✅（v0.18.3）**M29 人性化时间显示（分组 + 日期列）**（用户点名，截图 2026-08-27）：①分组桶基于当前时间粗分——今天/昨天/本周/本月/今年更早/往年（YYYY年），组不宜多；②日期列相对化——本年不显示年份（直接"8月24日 HH:mm"，今天/昨天用"今天/昨天 HH:mm"），仅非本年显示年份"2025年M月D日"。落地：`FileGrouping.keyTitle` 重写为相对桶 + 注入式 `nowProvider` 时钟缝（今天/昨天/周/月/年判定全经 now，产品 `now=Date()` 与原 `isDateInToday` 等价无回归）；`Formatters.relativeDate(_:now:)` 三档本地化模板（`jmm`/`MMMdjmm`/`yMMMdjmm`，zh 24 时制 en 12 时制）替换全部 8 处 `Formatters.date` 调用（列表三列/搜索/分栏预览/冲突面板/简介面板——对齐 Finder：简介亦相对）。分组桶复用同一 `FileGrouping`，列表+图标视图共用。测试：`runGroupingScenario` 夹具改注入固定时钟 now=2026-06-17 三相对桶（往年/本月/今天）+ 新增 `runRelativeTimeUnit` 纯函数确定性断言（6 桶 keyTitle 落位 + 日期列本年隐年份/非本年显年份）；ui-smoke 129→131 全绿，15 单测套件全过
 - ✅（v0.19.1）**I-47 重启后返回 home 不记忆上次工作区**（2026-08-27 用户报告）：干净退出（⌘Q）经 `applicationWillTerminate` 兜底保存实测正常（session.json 有 Downloads/home、restore 也真导航到位）——真凶=**导航不触发会话保存**：`MainWindowController` line 161 `grid.onActiveLocationChange` 只 `updateTitle` 不调 `noteStateChanged`，故导航后的位置只在干净退出才落盘；非干净退出（热更新重启/强退/Mac 重启/崩溃）时最后导航丢失 → 回退到上次保存（常为 home）。修复：`onActiveLocationChange` 增补 `noteStateChanged()`（sessionReady 前的 restore 导航被 guard 挡住不自我覆盖；SessionStore 内 1s 防抖合并不写盘风暴），导航后 ≤1s 落盘、扛任意退出方式。实测：导航到 /usr/bin 后 `kill -9` 非干净退出，session.json 仍记住 /usr/bin。
 - ✅（v0.19.2）**I-48 reveal 定位后选中无蓝色高亮**（2026-08-28 用户报告，截图状态栏"已选 1 项"但行无蓝）：reveal 定位选中生效（状态栏计数、I-44 已修）但那行不显示蓝色——根因=`revealPendingIfPossible`/`select(urls:)` 只 `selectRowIndexes`+`scrollRowToVisible`，**没把视图设为 window first responder**；NSTableView/CollectionView 只有在 first responder 时选中才显强调蓝，否则显未强调灰（深色模式几乎不可见），浏览器/外部 reveal 落新窗时尤甚。修复：三视图 reveal 落位后 `view.window?.makeFirstResponder(表格/网格/叶列)`（rename 态不抢焦，让编辑框获焦）。测试：`runRevealSelectScenario` 加断言 reveal 后 `window.firstResponder===listVC.tableView`。
-- ✅（v0.19.2）**I-49 分组排序错乱：今天被挤到最底**（2026-08-28 用户报告，两截图=同窗不同滚动，完整组序 昨天→本周→本月→今年更早→今天）：根因=**「文件夹置顶」开启时** items=[文件夹段按日期][文件段按日期] 非全局按日期单调，而 `FileGrouping.buckets` 按"首次出现顺序"排组——文件夹先建立昨天/本周/本月/今年更早各桶，而"今天"只有一个**文件**（排在文件段最前但整体靠后）→ 今天桶被挤到文件夹桶序之后（最末）。修复：`buckets` 改按 `recencyRank`（今天0<昨天1<本周2<本月3<今年更早4<往年按年新在前<无日期）排组序，direction-aware（日期降序→组按 rank 升序今天在前；升序→降序今天在后），**不受 foldersFirst 打乱**；组内保持项序（含文件夹置顶）。测试：`runRelativeTimeUnit` 加 foldersFirst 打乱夹具（文件夹在昨天/本周+文件在今天，降序）断言今天桶在最前；M26/M29 原断言零回归。
+- ✅（v0.19.2）**I-49 分组排序错乱：今天被挤到最底**（2026-08-28 用户报告，两截图=同窗不同滚动，完整组序 昨天→本周→本月→今年更早→今天）：根因=**「文件夹置顶」开启时** items=\[文件夹段按日期\]\[文件段按日期] 非全局按日期单调，而 `FileGrouping.buckets` 按"首次出现顺序"排组——文件夹先建立昨天/本周/本月/今年更早各桶，而"今天"只有一个**文件**（排在文件段最前但整体靠后）→ 今天桶被挤到文件夹桶序之后（最末）。修复：`buckets` 改按 `recencyRank`（今天0<昨天1<本周2<本月3<今年更早4<往年按年新在前<无日期）排组序，direction-aware（日期降序→组按 rank 升序今天在前；升序→降序今天在后），**不受 foldersFirst 打乱**；组内保持项序（含文件夹置顶）。测试：`runRelativeTimeUnit` 加 foldersFirst 打乱夹具（文件夹在昨天/本周+文件在今天，降序）断言今天桶在最前；M26/M29 原断言零回归。
 - ✅（v0.19.3）**I-50 排序不持久化 + 文件夹置顶越权覆盖时间排序**（2026-08-28 用户报告）：①**持久化 bug**（同 I-47 类）：`sortDescriptorsDidChange`（点列头改排序）设 `model.sort` 但不调 `noteStateChanged`——改排序不触发保存，非干净退出重启回退旧排序（恢复代码 `restoreSession` 本身正确应用 `st.sortKey/sortAscending`）。修复：`sortDescriptorsDidChange` 增补 `noteStateChanged()`，改排序 ≤1s 落盘。②**设计（用户点名 Finder 式）**：文件夹置顶原对所有排序列生效，用户选"按时间"文件夹仍上浮不纯。改为 `InternalSort` 仅在 `key == .name` 时应用 foldersFirst——按时间/大小/种类排一律纯按该列混排（文件夹交错），按名称仍置顶（与 macOS Finder 一致）；设置项标签改"按名称排序时文件夹置顶"。测试：DirectoryReaderTests `foldersFirstOnlyAppliesToNameSort`（名称置顶/时间混排）+ ui-smoke I-50 改排序即落盘断言（隔离 session 记住 size/desc）。
 - ✅（v0.19.4）**I-51 新版发布后更新按钮不及时出现**（2026-08-28 用户报告，badge 显 0.19.2 无更新钮）：诊断=①用户跑本地构建（badge 显本地版本，非 GitHub release）；②`UpdateController.autoCheckIfDue` 节流 20 小时——当天检查过（那时新版还没发）后 20h 内不再自查，故徽章不亮。核实更新机制本身正常（`isNewer` 标准 semver 比较 0.19.4>0.19.3 正确；GitHub API 我这轮 curl 打爆未认证限流是暂态非 bug）。修复：节流 20h→1h 更及时；检查失败不再更新 `lastUpdateCheck`（限流/断网下次启动即重试，约一小时自愈）；手动「检查更新」本就不受节流。已本地重建到最新版并重启。
 - ✅（v0.19.12）**I-57 续：同一目录不同写法重复压后退栈**（2026-09-02）：BrowserState.navigate 用 URL 原样相等判重，`/a/b` 与 `/a/b/`、含 `..` 的形式都不等 → 同一目录进历史、⌘[ 原地不动。改比 standardizedFileURL.path（不解析符号链接，避免把 stat 拖进导航热路径）。反证有牙（原样比 24→25 FAIL）。
@@ -198,3 +212,73 @@
 - ✅（v0.16.0）**I-39 ⌘↓ 应为"下层"而非跳选列表行**（2026-08-27 用户报告"逻辑错误"）：对齐 QSpace——⌘↑ 上层自动选中来源子目录（三视图 prepareReveal/desiredSelection），新增「下层文件夹」⌘↓（单选目录进入/有选中走视图打开/无选中回退历史直接子级），注册表可配键；菜单禁用时 ⌘↑/⌘↓ 在表/网格被吞不再跳选行。连带根治：三视图"按 URL 找行/选中"尾斜杠跨源失配（URL 精确相等→标准化路径）。反假绿：⌘↓ 断言用 child2≠历史 child 区分"选中驱动"与"兜底"；守卫直发按键事件验真。
 - ✅（v0.16.0）**I-40 搜索结果显示路径列 + 局部按根近排序**（2026-08-27 用户点名）：常驻路径列（中部省略+tooltip 全路径，面板 700→880）；局部按"离根近者优先"（直接子级最先逐层下推，同层字典序，根外沉底），全局保持到达顺序。对抗评审后加固：根前缀"原样+解析符号链接"双口径（Spotlight 回报解析后路径，单口径会让主通道整体沉底）；流式改"新批排序+线性归并+深度缓存"避免每批全量重排 O(n²)。
 - ✅（v0.15.0）**I-37 地址栏深层级/长名溢出**（用户点名）：层级深或名称长时面包屑超宽——需智能收缩（每段中部省略 + 中间层级折叠为 … 菜单，保证全层级可达可点，参照 Finder/QSpace）。
+
+---
+
+## QSpace 对齐待办（2026-11-22 逆向推演产出，未排期）
+
+> 来源：`docs/qspace-reverse-engineering.md`（含证据分级与对照矩阵）。
+> **优先级以 `docs/qspace-parity-roadmap.md` 为准**（S0 地基 → S1..S5 六阶段，G1/G2/G3 + F1..F32）；本节保留实现明细与验收标准，与路线图冲突时看路线图。
+> 矩阵口径：`docs/qspace-feature-matrix.md`（54 项能力，当前 ✅17 / 🟡14 / ❌23）。
+> 排序逻辑：P0 是结构性的（不补则后续功能都做不成），P1 是用户可感知的能力，P2 是长线抽象。
+
+### P0 结构（做完才谈得上"功能对齐"）
+
+- 🚧 **Q-1 布局从枚举升级为树**（证据 §4.1 / §6①）  
+  `PaneLayout`（5 case）→ `LayoutNode { split(axis, factors, children) | leaf(paneID) }`；`layoutFactors` 进会话；`PaneGridController` 按树建 `NSSplitView` 而非按 case 重建等分。  
+  验收：①「左 30% + 右侧再上下分」可表达且可保存；②拖过分隔线后重启比例不变；③现有 5 预设由树构造，⌃⌘1..5 行为零变化；④UISelfTest 补三条（嵌套布局 / 比例往返 / 切布局保窗格状态）。
+  **进度（2026-11-22）**：模型层已落地——`SessionStore/LayoutNode`（自定义 Codable、坏比例等分兜底）+ `LayoutPreset`（rawValue 1..5 不变，`init?(matching:)` 结构匹配忽略比例）+ `SessionWindow.layoutTree/resolvedTree`（旧档案按预设派生，窗格数不符退化等分）+ `PaneGridController` 树驱动（递归建 split / 按 factors 落分隔线 / 拖拽写回树并标脏）。`PaneLayout` 退为预设门面（typealias），菜单·甲板·键位·设置零改动。验证：`LayoutTreeTests` 10 条单测 + ui-smoke 4 条新断言（自定义三窗格树 / 左 0.30 / 右 0.55 / 树合法）全绿。**剩余**：①「拖分隔线→重启比例不变」端到端断言；②五预设零回归显式断言。
+- 🚧 **Q-2 会话模型补字段**（证据 §3.2）  
+  `SessionTab` 增 `visibleColumns` / `groupBy` / `columnWidths` / `lod` / `sidePreview` / `histories(含 scr_y)`；`SessionWindow` 增 `layoutFactors` / `sidebarWidth` / 四条 UI 带开关。  
+  验收：重开恢复列宽与分组；旧 `session.json` 缺字段走默认不炸（迁移单测）。
+  **进度（2026-11-22，G1 第一批）**：`columnWidths` + `scrollY` 已落地并端到端验证（列宽 96 破坏为 52 → 恢复 96；/usr/lib 滚动 109 → 109）。旧档案兼容有 `SessionTabMigrationTests` 5 条钉住。两条已踩的坑：①**弹性首列不入会话**（`firstColumnOnlyAutoresizingStyle` 会把 name 列拉伸，记了也留不住，用户会以为记忆坏了）②**滚动恢复要等异步目录加载**（50ms × 30 次重试，否则被夹到 0）。**剩余**：`visibleColumns`/`groupBy` 仍全局偏好需下沉、`histories` 带滚动位置（=Q-4）、`sidePreview` 宽度（依赖侧预览功能本身）。
+- ⬜ **Q-3 统一命令注册表**（证据 §4.6 / §6③）  
+  新建 `CommandRegistry`（id / titleKey / validate / perform / defaultKey / 菜单归位），菜单栏、右键、快捷键、`nspace://` 全部由它渲染；`MainMenu.swift` 与 `FileContextMenuBuilder.swift` 的手写项下沉为注册条目。  
+  验收：新增命令只改一处；同一命令在菜单栏与右键的 enabled 状态一致（断言）；现有 46 条键位零回归。
+
+### P1 能力（用户可感知）
+
+- ✅ **Q-4 浏览历史带滚动位置**（证据 §4.3，2026-11-22 落地）。
+  实现走**旁路记忆**而非改栈结构：`BrowserState` 零改动，`PaneViewController.applyLocation(from:)` 作为唯一出口——离开前记 `路径 → 滚动偏移`（LRU 200 条），进入后按目标路径取回。四个导航入口 + 两个历史菜单跳转全汇到这里。
+  坑：「能滚动」≠「能滚到目标」。第一版 `maxY > 1` 就落点，330 落成 26（表格还挂着上一目录的行数）；改成等 `maxY + 2 >= 目标`，50ms × 40 次重试，等不到才退让到最大值。
+  实测：离开 /usr/lib 时 y=330，后退回来 y=330。**未做**：排序按视图类型分记（QSpace 的 `sortModes` 分键）。
+- ✅ **Q-5 布局操作命令**（证据 §4.1）：就地切分、翻转、移动窗格、最大化、增量调宽（QSpace 的 `layout_split_*` / `flip_*` / `move_view_to_*` / `maximize_pane`）。
+  **进度（2026-11-22）**：
+  ① *第一批*——`LayoutNode.splitting(leaf:axis:newIndex:)` / `removing(leaf:)`（单孩子分叉自动塌缩、比例归一）/ `axisOfParent(of:)`；`PaneGridController.splitActivePane` / `closePane`（最后一个不可关）/ `toggleMaximizeActivePane`；菜单「视图 → 布局」+ 键位 ⌃⌘D / ⌃⌘⇧D / ⌃⌘M / ⌃⌘W；`validateMenuItem` 单窗格时禁用、最大化项动态改标题。
+  ② *第二批*（本次）——`mirrored(axis:)`（同轴镜像，QSpace `flip_horizontal/vertical`）/ `transposed()`（全树轴互换）/ `resizing(leaf:axis:delta:minFactor:)`（增量占比，邻接兄弟对冲、8% 下限自动截断）；`flipLayout(axis:)` / `resizeActivePane(axis:delta:)` / `canFlip` / `canResize`；菜单「水平镜像/垂直镜像/加宽/收窄/增高/降低」+ 键位 ⌃⌥⌘H / ⌃⌥⌘V / ⌃⌘←→↑↓（步长 5%，对齐 QSpace 的 `increase|decrease_pane_*`）。
+  ③ *验证*——`swift test` 187 条全绿（`LayoutTreeOpsTests` 12 条：切分/移除/父轴/镜像/转置/调占比/触底收敛/错轴返回 nil）；ui-smoke 256 PASS + 5 SKIP，Q-5 共 11 条断言全绿（含「加宽后实测 349→384px、收窄回 349px」的真实视图测量）。
+  ④ *踩坑修复*——`_splitting` 原先用 `found: inout Bool` 递归，**Debug 下调用即 SIGBUS**（Release 侥幸不复现），改为返回 `(node, Bool)` 元组后消失。**规矩：树递归一律走返回值，不用 inout。**
+  ⑤ *第三批（2026-11-22 收尾）*——`leafRects()` 归一化矩形 + `neighbor(of:direction:)`（贴边 + 投影重叠判邻居）+ `moving(leaf:direction:)`（与邻居**换位**，不是移出再插入）；菜单「移到左/右/上/下」+ ⌃⌘⇧←→↑↓；边上方向自动灰掉。ui-smoke 实测「0 号移到右边落在 x=0.50」。
+  **剩余**：12 预设见下条 Q-5x（需形态取证，非编码问题）。
+- ✅ **Q-5x 12 预设**（2026-11-22 完成）。
+  取证：二进制里只有命令 ID（`apply_layout_0..11`），`Assets.car` 里的图标是 deepmap2 私有压缩解不出；最终靠**布局面板截图**逐一目视定形（4×3 网格，索引 0..11）。完整形态表见 `docs/qspace-ui-inventory.md` §1。
+  实现：`LayoutPreset` 从 5 个扩到 12 个。**rawValue 1..5 一字不动**（它同时是磁盘 `layoutRaw` 与 ⌃⌘1..5 语义），新增 7 个排在 6..12；键位只给前 9 个（⌃⌘10/11/12 不是合法单字符键），后 3 个可自定义。
+  `LayoutPresetCoverageTests` 7 条：12 个齐全 / 旧 rawValue 语义不变 / 每个树合法 / 窗格数正确 / 混合型分割方向 / **12 个结构两两不等**（防 matching 歧义）/ 匹配忽略比例。
+- ⬜ **A-1 废纸篓浏览需「完全磁盘访问」**（2026-11-22 实证）：`~/.Trash` 受 TCC 保护，未授权进程 `contentsOfDirectory` 直接 `EPERM`（用 python 复现同样被拒）。后果：①废纸篓列表恒空 ②「放回原处」点不到条目 ③「清倒」钮因判空而禁用。**移入不受影响**（走 `NSWorkspace.recycle`，系统代劳）。要做：①「设置 → 隐私与安全性 → 完全磁盘访问」引导页（含一键打开系统设置的深链）②无授权时废纸篓界面给出可解释的空态，而不是装作"废纸篓是空的" ③`UISelfTest` 已按 `trashEnumerationAllowed` 探测降级为 SKIP（授权后自动回到真判定）。
+- ⬜ **Q-6 每窗格多标签回归**（证据 §4.2）——**待决策 D-1**，前提是标签条常驻可见。
+- ⬜ **Q-7 侧栏补「服务器」「标签」分组**（证据 §3.3 / §5#14）：现在只有书签/iCloud/卷；QSpace 的 `type` 1..4 里缺两类。
+- ⬜ **Q-8 Finder 标签**（证据 §4.6）：读写标签、按标签筛选、标签分组（`tag:` 伪 URL 那套）。
+- ⬜ **Q-9 归档补 7z / rar**（证据 §5#12）：只读解压优先，别一上来做压缩。
+- ⬜ **Q-10 批量重命名**（证据 §5#19）：预览 + 正则 + 日志，QSpace 的成熟形态可直接对齐交互。
+- ⬜ **Q-11 文件颜色规则**（证据 §5#17）：按名/类型/大小/日期的 `Rule → Color` 表。
+- ⬜ **Q-12 自定义文件夹图标 / 样式**（证据 §5#18）。
+
+### P2 抽象（长线，先立契约再加实现）
+
+- ⬜ **Q-13 `FileObject` / `FileProvider` 协议**（证据 §4.5 / §6②）：先只做 `LocalFileObject` 包住现有 `FileItem`，视图层行为不变——这是接远程的前置，别跳过。
+- ⬜ **Q-14 远程第一族 SMB**：只读浏览闭环（AMSMB2），先不碰写。
+- ⬜ **Q-15 远程第二三族**：SFTP、WebDAV。
+- ⬜ **Q-16 传输中心**：跨 provider 的统一进度/取消/重试（对应 `JHSFileProviderTransferCenter`）。
+- ⬜ **Q-17 设置体系扩容**：按「行为 / 外观 / 集成」三轴收，不按功能名铺页。
+- ⬜ **Q-18 桌面即窗格**：把桌面当普通浏览目标（QSpace 的 `JHSDesktopWindow`）。
+
+### 明确不抄
+
+- ❌ 12 个布局预设全上——树做完后预设只是数据，按需加，不占代码。
+- ❌ 13 族云盘连接器（OAuth + 分片上传 + 限流 = 维护地狱）；只做 SMB / SFTP / WebDAV。
+- ❌ 24 个设置页平铺。
+- ❌ ObjC 混编大泥球（1134 类靠命名前缀分模块）——胶囊 + 契约是更好的答案，不为了"像 QSpace"退回去。
+
+### 待决策
+
+- **D-1 窗格内多标签是否回归**：这是 QSpace 的密度优势之一，但 NSpace v0.19.26 因「标签条默认隐藏 → 建出来的标签用户看不见」主动退役。回归前提是先解决可见性（常驻标签条 + 可关），否则会重演「⌥⌘T 没反应」的投诉。

@@ -117,6 +117,63 @@ enum MainMenu {
             item.tag = layout.rawValue
             item.image = NSImage(systemSymbolName: layout.symbolName, accessibilityDescription: nil)
         }
+        // Q-5：预设之下是「结构操作」——预设是树的初始形态，切分/关闭/最大化改的就是树本身
+        layoutMenu.addItem(.separator())
+        let paneSpecs: [(String, Selector, String, String)] = [
+            ("layout.splitRight", #selector(MainWindowController.splitPaneRight(_:)),
+             "splitRight", "rectangle.righthalf.inset.filled"),
+            ("layout.splitDown", #selector(MainWindowController.splitPaneDown(_:)),
+             "splitDown", "rectangle.bottomhalf.inset.filled"),
+            ("layout.maximizePane", #selector(MainWindowController.toggleMaximizePaneAction(_:)),
+             "toggleMaximizePane", "arrow.up.left.and.arrow.down.right"),
+            ("layout.closePane", #selector(MainWindowController.closePaneAction(_:)),
+             "closePane", "rectangle.portrait.and.arrow.right"),
+        ]
+        for (key, sel, bindingID, symbol) in paneSpecs {
+            let item = layoutMenu.addItem(withTitle: L10n.t(key), action: sel, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            KeyBindings.apply(bindingID, to: item)
+        }
+
+        // Q-5 第二批：镜像与增量调宽（对应 QSpace flip_* / increase|decrease_pane_*）
+        layoutMenu.addItem(.separator())
+        let flipAndResize: [(String, Selector, String, String)] = [
+            ("layout.flipHorizontal", #selector(MainWindowController.flipLayoutHorizontally(_:)),
+             "flipHorizontal", "arrow.left.arrow.right"),
+            ("layout.flipVertical", #selector(MainWindowController.flipLayoutVertically(_:)),
+             "flipVertical", "arrow.up.arrow.down"),
+            ("layout.widenPane", #selector(MainWindowController.widenActivePane(_:)),
+             "widenPane", "arrow.right.to.line"),
+            ("layout.narrowPane", #selector(MainWindowController.narrowActivePane(_:)),
+             "narrowPane", "arrow.left.to.line"),
+            ("layout.raisePane", #selector(MainWindowController.raiseActivePane(_:)),
+             "raisePane", "arrow.up.to.line"),
+            ("layout.lowerPane", #selector(MainWindowController.lowerActivePane(_:)),
+             "lowerPane", "arrow.down.to.line"),
+        ]
+        for (key, sel, bindingID, symbol) in flipAndResize {
+            let item = layoutMenu.addItem(withTitle: L10n.t(key), action: sel, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            KeyBindings.apply(bindingID, to: item)
+        }
+
+        // F1：移动窗格（与相邻窗格换位，对应 QSpace move_view_to_*）
+        layoutMenu.addItem(.separator())
+        let moveSpecs: [(String, Selector, String, String)] = [
+            ("layout.moveLeft", #selector(MainWindowController.movePaneLeft(_:)),
+             "moveLeft", "arrow.left.square"),
+            ("layout.moveRight", #selector(MainWindowController.movePaneRight(_:)),
+             "moveRight", "arrow.right.square"),
+            ("layout.moveUp", #selector(MainWindowController.movePaneUp(_:)),
+             "moveUp", "arrow.up.square"),
+            ("layout.moveDown", #selector(MainWindowController.movePaneDown(_:)),
+             "moveDown", "arrow.down.square"),
+        ]
+        for (key, sel, bindingID, symbol) in moveSpecs {
+            let item = layoutMenu.addItem(withTitle: L10n.t(key), action: sel, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            KeyBindings.apply(bindingID, to: item)
+        }
         viewMenu.addItem(.separator())
         let sidebarItem = viewMenu.addItem(withTitle: L10n.t("menu.toggleSidebar"),
                                            action: #selector(MainWindowController.toggleSidebar(_:)),

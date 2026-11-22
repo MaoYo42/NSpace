@@ -44,6 +44,8 @@ final class PaneViewController: NSViewController {
     var onRequestFocus: (() -> Void)?
     /// 计数/选中变化上抛（甲板据此重验动作按钮 enabled；M17）
     var onStatusChange: (() -> Void)?
+    /// 会话级状态变化上抛（G1：拖列宽这类「只影响重启后长相」的改动，需要落盘但不改计数）
+    var onStateDirty: (() -> Void)?
 
     /// 文件操作桥：下传内容视图（右键菜单/快捷键经此发 OperationSpec）
     var coordinator: FileOpsCoordinator? {
@@ -238,6 +240,11 @@ final class PaneViewController: NSViewController {
         listVC.onSelectionChange = { [weak self, weak listVC] in
             guard let self, self.activeTab.listVC === listVC else { return }
             self.updateStatusCounts()
+        }
+        // G1：用户拖列宽 → 会话标脏（不然重启回默认宽）
+        listVC.onColumnWidthChange = { [weak self, weak listVC] in
+            guard let self, let listVC, self.activeTab.listVC === listVC else { return }
+            self.onStateDirty?()
         }
         let fresh = Tab(browser: browser, model: model, listVC: listVC)
         fresh.viewMode = PaneViewMode(rawValue: Preferences.defaultViewModeRaw) ?? .list
@@ -516,17 +523,59 @@ final class PaneViewController: NSViewController {
 
     func navigate(to url: URL) {
         coordinator?.recordAccess(url)   // M28：进入文件夹 = 一次使用记账（搜索按习惯排序用）
+        let previous = activeTab.browser.current
         activeTab.browser.navigate(to: url)
-        applyLocation()
+        applyLocation(from: previous)
     }
 
-    private func applyLocation() {
+    /// 统一导航出口：先记住离开位置的滚动，切完内容再恢复目标位置记住的滚动。
+    ///
+    /// Q-4 的做法是「旁路记忆」而不是把历史栈换成带滚动位置的记录：
+    /// 栈结构一动，二十多处拿 URL 的调用点全要改；而用户真正感知的是
+    /// 「退回上一个目录 / 再前进回来，视野还在原来那段」，路径级记忆已经覆盖这个体感。
+    private func applyLocation(from previous: URL? = nil) {
+        if let previous { rememberScroll(for: previous) }
         activeTab.model.navigate(to: activeTab.browser.current)
         // 分栏模式：列链联动（沿当前链下钻原地扩列，跳转则重建列链）
         if activeTab.viewMode == .columns {
             activeTab.columnVC?.showDirectory(activeTab.browser.current)
         }
         refreshChrome()
+        if let previous,
+           previous.standardizedFileURL.path != activeTab.browser.current.standardizedFileURL.path {
+            restoreRememberedScroll()
+        }
+    }
+
+    // MARK: Q-4 滚动位置记忆（路径 → 上次离开时的偏移）
+
+    /// 路径 → 滚动偏移。上限 200 条，超了按插入顺序淘汰最旧的。
+    /// 用路径而不是历史条目做键：同一目录在前进/后退链上出现多次时，用户期望的
+    /// 往往就是「上次看的那一段」，共享记忆比每条历史各记一份更贴近直觉。
+    private var scrollMemory: [String: Double] = [:]
+    private var scrollMemoryOrder: [String] = []
+    private static let scrollMemoryLimit = 200
+
+    private func rememberScroll(for url: URL) {
+        guard isViewLoaded, activeTab.viewMode == .list else { return }
+        let key = url.standardizedFileURL.path
+        let y = activeTab.listVC.scrollOffsetY()
+        if scrollMemory[key] == nil {
+            scrollMemoryOrder.append(key)
+            if scrollMemoryOrder.count > Self.scrollMemoryLimit {
+                let evicted = scrollMemoryOrder.removeFirst()
+                scrollMemory.removeValue(forKey: evicted)
+            }
+        }
+        scrollMemory[key] = y
+    }
+
+    private func restoreRememberedScroll() {
+        guard activeTab.viewMode == .list else { return }
+        guard let y = scrollMemory[activeTab.browser.current.standardizedFileURL.path], y > 1 else {
+            return   // 没记过或本来就在顶部：不打扰
+        }
+        activeTab.listVC.restoreScroll(offsetY: y)
     }
 
     // MARK: 视图模式切换（M9：⌘1 图标 / ⌘2 列表 / ⌘3 分栏；选中按 URL 集迁移）
@@ -576,11 +625,17 @@ final class PaneViewController: NSViewController {
     // MARK: 会话快照/恢复（M11；SessionStore 契约）
 
     func sessionPane() -> SessionPane {
-        SessionPane(tab: SessionTab(path: activeTab.browser.current.path,
-                                    sortKey: activeTab.model.sort.key.rawValue,
-                                    sortAscending: activeTab.model.sort.ascending,
-                                    includeHidden: activeTab.model.includeHidden,
-                                    viewMode: activeTab.viewMode.rawValue))
+        // G1：列宽与滚动位置只在列表视图下有意义——图标/分栏不写，避免恢复时把列表的
+        // 列宽套到别的视图上（也不会用旧值覆盖用户后来拖的）
+        let isList = activeTab.viewMode == .list
+        return SessionPane(tab: SessionTab(
+            path: activeTab.browser.current.path,
+            sortKey: activeTab.model.sort.key.rawValue,
+            sortAscending: activeTab.model.sort.ascending,
+            includeHidden: activeTab.model.includeHidden,
+            viewMode: activeTab.viewMode.rawValue,
+            columnWidths: isList && isViewLoaded ? activeTab.listVC.columnWidthsSnapshot() : nil,
+            scrollY: isList && isViewLoaded ? activeTab.listVC.scrollOffsetY() : nil))
     }
 
     /// 按快照重建浏览上下文（路径已消失回退个人目录——容错矩阵）
@@ -603,7 +658,18 @@ final class PaneViewController: NSViewController {
         if isViewLoaded {
             mountActiveTab()
             refreshChrome()
+            // G1：几何必须在 mount 之后落——列是 loadView 里建的，早于此时会被默认宽覆盖
+            applySessionGeometry(st)
         }
+    }
+
+    /// 应用会话里的几何状态（列宽 / 滚动位置）。
+    /// 只对列表视图生效：图标与分栏的列宽语义不同（分栏每列独立宽度，暂不记）。
+    private func applySessionGeometry(_ st: SessionTab) {
+        guard st.viewMode == nil || st.viewMode == PaneViewMode.list.rawValue else { return }
+        guard activeTab.viewMode == .list else { return }
+        if let widths = st.columnWidths { activeTab.listVC.applyColumnWidths(widths) }
+        if let y = st.scrollY { activeTab.listVC.restoreScroll(offsetY: y) }
     }
 
     // MARK: 活动窗格高亮 / 非活动窗格暗化
@@ -762,18 +828,21 @@ final class PaneViewController: NSViewController {
     // MARK: 菜单命令（响应链，只在活动窗格生效）
 
     @objc func goBack(_ sender: Any?) {
-        if activeTab.browser.goBack() != nil { applyLocation() }
+        let previous = activeTab.browser.current
+        if activeTab.browser.goBack() != nil { applyLocation(from: previous) }
     }
 
     @objc func goForward(_ sender: Any?) {
-        if activeTab.browser.goForward() != nil { applyLocation() }
+        let previous = activeTab.browser.current
+        if activeTab.browser.goForward() != nil { applyLocation(from: previous) }
     }
 
     /// I-39：⌘↑ 上层后自动选中来源子目录（Finder/QSpace 语义）——与 ⌘↓ 互逆闭环的前半
     @objc func goUpFolder(_ sender: Any?) {
-        let child = activeTab.browser.current
+        let previous = activeTab.browser.current
+        let child = previous
         if activeTab.browser.goUp() != nil {
-            applyLocation()
+            applyLocation(from: previous)
             revealAfterLoad(child)
         }
     }
@@ -794,7 +863,10 @@ final class PaneViewController: NSViewController {
             }
             return
         }
-        if canDescendIntoHistory, activeTab.browser.goBack() != nil { applyLocation() }
+        if canDescendIntoHistory {
+            let previous = activeTab.browser.current
+            if activeTab.browser.goBack() != nil { applyLocation(from: previous) }
+        }
     }
 
     /// 最近后退历史是否为当前目录的直接子级（⌘↓ 无选中兜底 + 菜单校验共用）
@@ -831,11 +903,13 @@ final class PaneViewController: NSViewController {
 
     /// 跳到后退/前进历史第 index 项（0=最近）
     func jumpBackHistory(to index: Int) {
-        if activeTab.browser.jumpBack(to: index) != nil { applyLocation() }
+        let previous = activeTab.browser.current
+        if activeTab.browser.jumpBack(to: index) != nil { applyLocation(from: previous) }
     }
 
     func jumpForwardHistory(to index: Int) {
-        if activeTab.browser.jumpForward(to: index) != nil { applyLocation() }
+        let previous = activeTab.browser.current
+        if activeTab.browser.jumpForward(to: index) != nil { applyLocation(from: previous) }
     }
 
     @objc func editPath(_ sender: Any?) {

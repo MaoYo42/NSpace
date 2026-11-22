@@ -20,9 +20,16 @@ echo "截图: $(ls /tmp/nspace-ui/*.png 2>/dev/null | wc -l | tr -d ' ') 张 →
 # M17 新增断言存在性校验（防断言被误删/跑空即"绿"）：报告须含以下 PASS 行
 REPORT=/tmp/nspace-ui/report.txt
 require_pass() {
-  if ! grep -qF "PASS $1" "$REPORT" 2>/dev/null; then
-    echo "✗ 缺 M17 断言或未通过: $1"; CODE=1
+  if grep -qF "PASS $1" "$REPORT" 2>/dev/null; then
+    return 0
   fi
+  # SKIP = 环境前置不满足（如废纸篓需「完全磁盘访问」）。不当失败，但必须显式打印，
+  # 绝不静默通过——授权后重跑同一断言会回到真判定。
+  if grep -qF "SKIP $1" "$REPORT" 2>/dev/null; then
+    echo "○ 跳过（环境前置不满足）: $1"
+    return 0
+  fi
+  echo "✗ 缺 M17 断言或未通过: $1"; CODE=1
 }
 require_pass "无 NSToolbar"
 require_pass "甲板标签行高 40"
@@ -34,6 +41,33 @@ require_pass "⌘T 新建工作区"
 require_pass "⌘W 关闭工作区"
 require_pass "侧栏列全高贯通"
 require_pass "折叠/展开 3 轮窗口尺寸与右列布局不漂移"
+# Q-1 布局树（2026-11-22）：自定义嵌套树 + 比例真落到视图 + 读回合法
+require_pass "Q-1 自定义嵌套树三窗格落地"
+require_pass "Q-1 左列 30% 比例落到视图"
+require_pass "Q-1 右侧上下 45/55 比例落到视图"
+require_pass "Q-1 读回的树合法"
+# Q-5 结构操作（2026-11-22）：切分 / 继承目录 / 最大化还原 / 关闭 / 最后一格保护
+require_pass "Q-5 向右切分"
+require_pass "Q-5 新窗格继承当前目录"
+require_pass "Q-5 切分后焦点落到新窗格"
+require_pass "Q-5 最大化"
+require_pass "Q-5 还原"
+require_pass "Q-5 关闭窗格"
+require_pass "Q-5 最后一个窗格不可关闭"
+# Q-5b 镜像 / 增量调宽（2026-11-22 第二批）
+require_pass "Q-5 水平镜像反转叶顺序"
+require_pass "Q-5 加宽窗格实测变宽"
+require_pass "Q-5 收窄可逆"
+# G1 会话几何（2026-11-22）：列宽 / 滚动位置随快照往返
+require_pass "G1 列宽随会话往返"
+require_pass "G1 滚动位置随会话往返"
+# F1 移动窗格（与相邻窗格换位）
+require_pass "F1 移动窗格与右邻换位"
+# Q-4 浏览历史带滚动位置（离开再后退，视野回到原处）
+require_pass "Q-4 后退回原目录滚动位置还原"
+# F2 12 预设（对齐 QSpace 布局面板取证结果）
+require_pass "F2 左一右二落地"
+require_pass "F2 四行落地"
 require_pass "暂存架 contentGroup 居中"
 require_pass "暂存架常态动作条隐藏"
 
@@ -304,6 +338,12 @@ require_pass "I-71 窗格内多标签已退役"
 require_pass "I-64 子目录夹具放回原处"
 
 echo "==== M17 断言校验完毕 (exit=$CODE) ===="
+# SKIP 汇总：冒烟跑绿也绝不掩盖「这条没真正验证」——一行一条摆出来
+SKIPPED=$(grep -c "^SKIP " "$REPORT" 2>/dev/null || true)
+if [ "${SKIPPED:-0}" -gt 0 ]; then
+  echo "---- 跳过 $SKIPPED 条（环境前置不满足，非失败）----"
+  grep "^SKIP " "$REPORT" | sed 's/^SKIP /  ○ /'
+fi
 # 测试沙箱铁律收尾（I-46 / M28 / I-47）：清理 UITEST 隔离态，绝不留测试残留在用户真实域
 defaults delete com.nspace.NSpace "windowFrame.uitest" 2>/dev/null || true
 rm -rf "$TMPDIR/nspace-uitest-support" /tmp/nspace-uitest-support "$TMPDIR/nspace-uitest-frecency" /tmp/nspace-uitest-frecency 2>/dev/null || true

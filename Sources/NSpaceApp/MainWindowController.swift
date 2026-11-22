@@ -173,6 +173,14 @@ final class MainWindowController: NSWindowController, @preconcurrency NSMenuItem
             guard let self else { return }
             self.deck.validateActions(hasSelection: self.grid.activePane.currentSelectionCount > 0)
         }
+        // Q-1：用户拖分隔线 → 比例已写回树，标脏落盘（否则重启回到等分，用户拖了等于白拖）
+        grid.onLayoutGeometryChange = {
+            (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+        }
+        // 树形结构与另一个预设同构（例如把三列拖成等分也不会变，但自定义树匹配时）→ 甲板跟着亮
+        grid.onPresetChanged = { [weak self] preset in
+            self?.deck.syncLayout(preset)
+        }
 
         // 工作区管理器：以当前 grid 快照播种单工作区（grid.view 已 loadView，窗格池就位）
         workspaces = WorkspaceManager(initial: grid.sessionWindow())
@@ -438,6 +446,45 @@ final class MainWindowController: NSWindowController, @preconcurrency NSMenuItem
             item.state = item.tag == workspaces.activeIndex ? .on : .off
             return item.tag < workspaces.count
         }
+        // Q-5：窗格结构操作的可用性与标题随树变化
+        if item.action == #selector(closePaneAction(_:)) {
+            return grid.treePaneCount > 1
+        }
+        if item.action == #selector(toggleMaximizePaneAction(_:)) {
+            let maximized = grid.isPaneMaximized
+            item.title = L10n.t(maximized ? "layout.restorePane" : "layout.maximizePane")
+            return maximized || grid.treePaneCount > 1
+        }
+        if item.action == #selector(flipLayoutHorizontally(_:)) {
+            return grid.canFlip(axis: .horizontal)
+        }
+        if item.action == #selector(flipLayoutVertically(_:)) {
+            return grid.canFlip(axis: .vertical)
+        }
+        if item.action == #selector(widenActivePane(_:)) {
+            return grid.canResize(axis: .horizontal, delta: 0.05)
+        }
+        if item.action == #selector(narrowActivePane(_:)) {
+            return grid.canResize(axis: .horizontal, delta: -0.05)
+        }
+        if item.action == #selector(raiseActivePane(_:)) {
+            return grid.canResize(axis: .vertical, delta: -0.05)
+        }
+        if item.action == #selector(lowerActivePane(_:)) {
+            return grid.canResize(axis: .vertical, delta: 0.05)
+        }
+        if item.action == #selector(movePaneLeft(_:)) {
+            return grid.canMoveActivePane(direction: .left)
+        }
+        if item.action == #selector(movePaneRight(_:)) {
+            return grid.canMoveActivePane(direction: .right)
+        }
+        if item.action == #selector(movePaneUp(_:)) {
+            return grid.canMoveActivePane(direction: .up)
+        }
+        if item.action == #selector(movePaneDown(_:)) {
+            return grid.canMoveActivePane(direction: .down)
+        }
         return true
     }
 
@@ -557,6 +604,74 @@ extension MainWindowController: TopDeckDelegate {
         deck.syncLayout(grid.layout)
         (NSApp.delegate as? AppDelegate)?.noteStateChanged()
     }
+    // MARK: Q-5 窗格结构操作（切分 / 关闭 / 最大化）
+
+    @objc func splitPaneRight(_ sender: Any?) {
+        guard grid.splitActivePane(axis: .horizontal) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func splitPaneDown(_ sender: Any?) {
+        guard grid.splitActivePane(axis: .vertical) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func closePaneAction(_ sender: Any?) {
+        guard grid.closePane(grid.activePaneIndex) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func toggleMaximizePaneAction(_ sender: Any?) {
+        grid.toggleMaximizeActivePane()
+    }
+
+    // MARK: Q-5 第二批：镜像 / 增量调占比
+
+    /// 步长 5%：QSpace 的 increase/decrease_pane_width 也是按档走，不是逐像素
+    private static let paneResizeStep = 0.05
+
+    @objc func flipLayoutHorizontally(_ sender: Any?) {
+        guard grid.flipLayout(axis: .horizontal) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func flipLayoutVertically(_ sender: Any?) {
+        guard grid.flipLayout(axis: .vertical) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func widenActivePane(_ sender: Any?) {
+        guard grid.resizeActivePane(axis: .horizontal, delta: Self.paneResizeStep) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func narrowActivePane(_ sender: Any?) {
+        guard grid.resizeActivePane(axis: .horizontal, delta: -Self.paneResizeStep) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func raiseActivePane(_ sender: Any?) {
+        guard grid.resizeActivePane(axis: .vertical, delta: -Self.paneResizeStep) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    @objc func lowerActivePane(_ sender: Any?) {
+        guard grid.resizeActivePane(axis: .vertical, delta: Self.paneResizeStep) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
+    // MARK: F1 移动窗格（与相邻窗格换位）
+
+    @objc func movePaneLeft(_ sender: Any?) { movePane(.left) }
+    @objc func movePaneRight(_ sender: Any?) { movePane(.right) }
+    @objc func movePaneUp(_ sender: Any?) { movePane(.up) }
+    @objc func movePaneDown(_ sender: Any?) { movePane(.down) }
+
+    private func movePane(_ direction: LayoutNode.MoveDirection) {
+        guard grid.moveActivePane(direction: direction) else { return }
+        (NSApp.delegate as? AppDelegate)?.noteStateChanged()
+    }
+
     func deckNewWorkspace() { newWorkspaceTab(nil) }
     func deckSelectWorkspace(_ index: Int) { switchWorkspace(to: index) }
     func deckCloseWorkspace(_ index: Int) { closeWorkspace(at: index) }

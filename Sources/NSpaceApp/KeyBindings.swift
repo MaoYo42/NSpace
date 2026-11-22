@@ -53,11 +53,33 @@ enum KeyBindings {
     // 工作区数字直达 ⌘1..9（I-13 用户点名，QSpace 肌肉记忆）
     + (1...9).map { Entry(id: "workspace\($0)", titleKey: "menu.gotoWorkspace\($0)",
                           defaultKey: "\($0)", defaultMods: [.command]) }
-    // 窗格布局 ⌃⌘1..5（M19：从菜单硬编码迁入注册表；titleKey 复用 PaneLayout 各布局名键）
-    + PaneLayout.allCases.enumerated().map { i, layout in
-        Entry(id: "layout\(i + 1)", titleKey: layout.titleKey,
-              defaultKey: "\(i + 1)", defaultMods: [.control, .command])
+    // 窗格布局 ⌃⌘1..9（M19：从菜单硬编码迁入注册表；titleKey 复用 PaneLayout 各布局名键）
+    // 12 个预设只有前 9 个给默认键：⌃⌘10/11/12 不是合法单字符键，给了也按不出来。
+    // 后 3 个仍可在「设置 → 快捷键」里自定义。
+    + PaneLayout.allCases.enumerated().compactMap { (i, layout) -> Entry? in
+        guard i < 9 else { return nil }
+        return Entry(id: "layout\(i + 1)", titleKey: layout.titleKey,
+                     defaultKey: "\(i + 1)", defaultMods: [.control, .command])
     }
+    // Q-5 窗格结构操作（QSpace 同类命令：layout_split_horizontally / close / maximize_pane）
+    + [
+        Entry(id: "splitRight", titleKey: "layout.splitRight", defaultKey: "d", defaultMods: [.control, .command]),
+        Entry(id: "splitDown", titleKey: "layout.splitDown", defaultKey: "d", defaultMods: [.control, .command, .shift]),
+        Entry(id: "toggleMaximizePane", titleKey: "layout.maximizePane", defaultKey: "m", defaultMods: [.control, .command]),
+        Entry(id: "closePane", titleKey: "layout.closePane", defaultKey: "w", defaultMods: [.control, .command]),
+        // Q-5 第二批：镜像 / 增量调占比（QSpace flip_horizontal / increase_pane_width 等）
+        Entry(id: "flipHorizontal", titleKey: "layout.flipHorizontal", defaultKey: "h", defaultMods: [.control, .command, .option]),
+        Entry(id: "flipVertical", titleKey: "layout.flipVertical", defaultKey: "v", defaultMods: [.control, .command, .option]),
+        Entry(id: "widenPane", titleKey: "layout.widenPane", defaultKey: "right", defaultMods: [.control, .command]),
+        Entry(id: "narrowPane", titleKey: "layout.narrowPane", defaultKey: "left", defaultMods: [.control, .command]),
+        Entry(id: "raisePane", titleKey: "layout.raisePane", defaultKey: "up", defaultMods: [.control, .command]),
+        Entry(id: "lowerPane", titleKey: "layout.lowerPane", defaultKey: "down", defaultMods: [.control, .command]),
+        // F1 移动窗格：带 Shift 与「增量调宽」区分开（⌃⌘← 调宽 / ⌃⌘⇧← 换位）
+        Entry(id: "moveLeft", titleKey: "layout.moveLeft", defaultKey: "left", defaultMods: [.control, .command, .shift]),
+        Entry(id: "moveRight", titleKey: "layout.moveRight", defaultKey: "right", defaultMods: [.control, .command, .shift]),
+        Entry(id: "moveUp", titleKey: "layout.moveUp", defaultKey: "up", defaultMods: [.control, .command, .shift]),
+        Entry(id: "moveDown", titleKey: "layout.moveDown", defaultKey: "down", defaultMods: [.control, .command, .shift]),
+    ]
 
     static func entry(_ id: String) -> Entry? {
         registry.first { $0.id == id }

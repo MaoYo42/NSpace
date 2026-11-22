@@ -1,5 +1,6 @@
 import AppKit
 import NSpaceContracts
+import SessionStore
 import SearchEngine
 import Frecency
 
@@ -346,6 +347,212 @@ enum UISelfTest {
         }
         wc.grid.apply(layout: .dualH)
         capture(window, "02-layout-dualH")
+
+        // 场景2b（Q-1）：布局树——自定义嵌套树能落地、比例真落到视图、并能读回合法树。
+        // 「左 30% + 右侧上下 55/45」枚举布局表达不了，是树化之后才有的形态。
+        let customTree: LayoutNode = .split(axis: .horizontal, factors: [0.3, 0.7], children: [
+            .pane(0),
+            .split(axis: .vertical, factors: [0.55, 0.45], children: [.pane(1), .pane(2)]),
+        ])
+        wc.grid.apply(tree: customTree, preset: nil)
+        try? await Task.sleep(for: .milliseconds(500))
+        let q1Snapshot = wc.grid.sessionWindow()
+        record(q1Snapshot.layoutTree?.paneCount == 3,
+               "Q-1 自定义嵌套树三窗格落地（树 \(q1Snapshot.layoutTree?.paneCount ?? -1) / 窗格 \(wc.grid.visiblePanes.count)）")
+        let q1Panes = wc.grid.visiblePanes
+        if q1Panes.count == 3 {
+            let leftW = q1Panes[0].view.frame.width
+            let rightW = q1Panes[1].view.frame.width
+            if leftW + rightW > 1 {
+                let ratio = leftW / (leftW + rightW)
+                record(abs(ratio - 0.3) < 0.04,
+                       "Q-1 左列 30% 比例落到视图（实测 \(String(format: "%.2f", ratio))）")
+            }
+            let topH = q1Panes[1].view.frame.height
+            let bottomH = q1Panes[2].view.frame.height
+            if topH + bottomH > 1 {
+                let vRatio = topH / (topH + bottomH)
+                record(abs(vRatio - 0.55) < 0.06,
+                       "Q-1 右侧上下 45/55 比例落到视图（实测 \(String(format: "%.2f", vRatio))）")
+            }
+            record(q1Snapshot.layoutTree?.isValid(forPaneCount: 3) == true,
+                   "Q-1 读回的树合法（叶索引不重不漏）")
+        }
+        capture(window, "02b-layout-customtree")
+        wc.grid.apply(layout: .dualH)
+        try? await Task.sleep(for: .milliseconds(300))
+
+        // 场景2c（Q-5）：树操作必须真改视图结构——切分 / 最大化 / 还原 / 关闭
+        wc.grid.apply(layout: .single)
+        try? await Task.sleep(for: .milliseconds(300))
+        let panesBeforeSplit = wc.grid.treePaneCount
+        let leavesBeforeSplit = Set(wc.grid.tree.paneIndices)
+        wc.grid.splitActivePane(axis: .horizontal)
+        try? await Task.sleep(for: .milliseconds(400))
+        record(wc.grid.treePaneCount == 2 && wc.grid.visiblePanes.count == 2,
+               "Q-5 向右切分：单窗格→双窗格（\(panesBeforeSplit)→\(wc.grid.treePaneCount)）")
+        let splitPaths = wc.grid.visiblePanes.map { $0.activeTab.browser.current.path }
+        record(splitPaths.count == 2 && splitPaths[0] == splitPaths[1],
+               "Q-5 新窗格继承当前目录（\(splitPaths.joined(separator: " | "))）")
+        // 池下标只增不减，新叶索引 = 切分前池大小，不能硬编码 1
+        record(!leavesBeforeSplit.contains(wc.grid.activePaneIndex)
+               && wc.grid.tree.paneIndices.contains(wc.grid.activePaneIndex),
+               "Q-5 切分后焦点落到新窗格（active=\(wc.grid.activePaneIndex) 切分前叶=\(leavesBeforeSplit.sorted())）")
+
+        wc.grid.toggleMaximizeActivePane()
+        try? await Task.sleep(for: .milliseconds(350))
+        record(wc.grid.treePaneCount == 1 && wc.grid.isPaneMaximized,
+               "Q-5 最大化：树收成单叶且保留还原点（叶数=\(wc.grid.treePaneCount)）")
+        let maximizedPane = wc.grid.activePaneIndex
+        wc.grid.toggleMaximizeActivePane()
+        try? await Task.sleep(for: .milliseconds(350))
+        record(wc.grid.treePaneCount == 2 && !wc.grid.isPaneMaximized,
+               "Q-5 还原：树回到双窗格（叶数=\(wc.grid.treePaneCount)）")
+        record(wc.grid.activePaneIndex == maximizedPane, "Q-5 还原后焦点仍在原窗格")
+
+        wc.grid.closePane(wc.grid.activePaneIndex)
+        try? await Task.sleep(for: .milliseconds(400))
+        record(wc.grid.treePaneCount == 1 && wc.grid.visiblePanes.count == 1,
+               "Q-5 关闭窗格：双窗格→单窗格（叶数=\(wc.grid.treePaneCount)）")
+        record(!wc.grid.closePane(wc.grid.activePaneIndex), "Q-5 最后一个窗格不可关闭")
+        wc.grid.apply(layout: .dualH)
+        try? await Task.sleep(for: .milliseconds(350))
+
+        // 场景2d（Q-5b）：镜像与增量调宽——对应 QSpace flip_* / increase_pane_width
+        let beforeMirror = wc.grid.tree.paneIndices
+        wc.grid.flipLayout(axis: .horizontal)
+        try? await Task.sleep(for: .milliseconds(350))
+        record(wc.grid.tree.paneIndices == Array(beforeMirror.reversed()),
+               "Q-5 水平镜像反转叶顺序（\(beforeMirror)→\(wc.grid.tree.paneIndices)）")
+
+        // 调宽要量真实视图宽度，不能只读回自己写进去的比例
+        wc.grid.setActivePane(wc.grid.tree.paneIndices[0])
+        try? await Task.sleep(for: .milliseconds(250))
+        let wBefore = wc.grid.activePane.view.frame.width
+        wc.grid.resizeActivePane(axis: .horizontal, delta: 0.05)
+        try? await Task.sleep(for: .milliseconds(400))
+        let wAfter = wc.grid.activePane.view.frame.width
+        record(wAfter > wBefore + 2,
+               "Q-5 加宽窗格实测变宽（\(Int(wBefore))→\(Int(wAfter))px）")
+        // 收窄回到原宽度（±2px 容差）
+        wc.grid.resizeActivePane(axis: .horizontal, delta: -0.05)
+        try? await Task.sleep(for: .milliseconds(400))
+        let wBack = wc.grid.activePane.view.frame.width
+        record(abs(wBack - wBefore) <= 2,
+               "Q-5 收窄可逆（回到 \(Int(wBack))px，原 \(Int(wBefore))px）")
+        capture(window, "02d-layout-flip-resize")
+        wc.grid.apply(layout: .dualH)
+        try? await Task.sleep(for: .milliseconds(300))
+
+        // 场景2e（G1）：会话几何——列宽与滚动位置必须随快照往返。
+        // 关键在「先破坏现场再恢复」：不破坏的话，断言可能只是读到了原本就在那的值。
+        wc.grid.apply(layout: .single)
+        try? await Task.sleep(for: .milliseconds(350))
+        let g1Pane = wc.grid.activePane
+        let g1List = g1Pane.activeTab.listVC
+        if let sizeCol = g1List.tableView.tableColumns.first(where: { $0.identifier.rawValue == "size" }) {
+            sizeCol.width = 96
+            let snap = g1Pane.sessionPane()
+            let savedWidth = snap.tab.columnWidths?["size"] ?? -1
+            // 首列（name）由 firstColumnOnlyAutoresizingStyle 弹性拉伸，不该进会话
+            let flexibleExcluded = snap.tab.columnWidths?["name"] == nil
+            sizeCol.width = 52                        // 破坏现场（= minWidth）
+            g1Pane.restoreSession(snap)               // 重建 tab 并按快照恢复
+            try? await Task.sleep(for: .milliseconds(300))
+            let restored = g1Pane.activeTab.listVC.tableView.tableColumns
+                .first { $0.identifier.rawValue == "size" }?.width ?? -1
+            record(abs(savedWidth - 96) < 1 && abs(restored - 96) < 2 && flexibleExcluded,
+                   "G1 列宽随会话往返（记录 \(Int(savedWidth)) 破坏为 52 恢复 \(Int(restored)) 弹性列不入会话=\(flexibleExcluded)）")
+        } else {
+            record(false, "G1 列宽随会话往返（size 列未显示）")
+        }
+
+        // 会话恢复不该改窗口尺寸（用户切目录/重启，窗口大小是他的，不是我们的）
+        let sizeBeforeG1 = window.frame.size
+        // 滚动位置：必须切到项多的目录，否则列表根本不需要滚动，断言会变成空调
+        g1Pane.navigate(to: URL(fileURLWithPath: "/usr/lib"))
+        try? await Task.sleep(for: .milliseconds(700))
+        let g1Scroll = g1Pane.activeTab.listVC
+        let itemCount = g1Pane.activeTab.model.items.count
+        if itemCount > 15 {
+            g1Scroll.tableView.scrollRowToVisible(min(20, itemCount - 1))
+            try? await Task.sleep(for: .milliseconds(300))
+            let y0 = g1Scroll.scrollOffsetY()
+            if y0 > 1 {
+                let snap2 = g1Pane.sessionPane()
+                g1Pane.restoreSession(snap2)
+                try? await Task.sleep(for: .milliseconds(900))   // 异步读目录 + 重试落点
+                let y1 = g1Pane.activeTab.listVC.scrollOffsetY()
+                record(abs(y1 - y0) < 4,
+                       "G1 滚动位置随会话往返（/usr/lib \(itemCount) 项：\(Int(y0)) → \(Int(y1))）")
+            } else {
+                skip("G1 滚动位置随会话往返（/usr/lib 滚不动）")
+            }
+        } else {
+            skip("G1 滚动位置随会话往返（/usr/lib 仅 \(itemCount) 项）")
+        }
+
+        // 会话恢复不该改窗口尺寸（用户切目录/重启，窗口大小是他的，不是我们的）
+        record(abs(window.frame.width - sizeBeforeG1.width) < 2
+               && abs(window.frame.height - sizeBeforeG1.height) < 2,
+               "G1 会话往返不改窗口尺寸（\(Int(sizeBeforeG1.width))x\(Int(sizeBeforeG1.height)) → \(Int(window.frame.width))x\(Int(window.frame.height))）")
+
+        // 场景2f（F1）：移动窗格 = 与邻居换位，布局形状与比例不变
+        wc.grid.apply(layout: .quad)
+        try? await Task.sleep(for: .milliseconds(450))
+        wc.grid.setActivePane(0)
+        try? await Task.sleep(for: .milliseconds(200))
+        let canRight = wc.grid.canMoveActivePane(direction: .right)
+        let canLeft = wc.grid.canMoveActivePane(direction: .left)
+        wc.grid.moveActivePane(direction: .right)
+        try? await Task.sleep(for: .milliseconds(450))
+        let rect0x = wc.grid.tree.leafRects()[0]?.x ?? -1
+        record(canRight && !canLeft && abs(rect0x - 0.5) < 0.03,
+               "F1 移动窗格与右邻换位（可右移=\(canRight) 左边界禁用=\(!canLeft) 0号落在 x=\(String(format: "%.2f", rect0x))）")
+
+        // 场景2g（Q-4）：离开目录再后退回来，视野要回到离开时那一段
+        let q4Pane = wc.grid.activePane
+        q4Pane.navigate(to: URL(fileURLWithPath: "/usr/lib"))
+        try? await Task.sleep(for: .milliseconds(800))
+        let q4List = q4Pane.activeTab.listVC
+        let q4Count = q4Pane.activeTab.model.items.count
+        if q4Count > 15 {
+            q4List.tableView.scrollRowToVisible(min(20, q4Count - 1))
+            try? await Task.sleep(for: .milliseconds(300))
+            let beforeLeave = q4List.scrollOffsetY()
+            if beforeLeave > 1 {
+                q4Pane.navigate(to: URL(fileURLWithPath: "/usr"))
+                try? await Task.sleep(for: .milliseconds(600))
+                q4Pane.goBack(nil)
+                try? await Task.sleep(for: .milliseconds(1000))
+                let afterBack = q4Pane.activeTab.listVC.scrollOffsetY()
+                record(abs(afterBack - beforeLeave) < 4,
+                       "Q-4 后退回原目录滚动位置还原（\(Int(beforeLeave)) → \(Int(afterBack))）")
+            } else {
+                skip("Q-4 后退滚动还原（/usr/lib 滚不动）")
+            }
+        } else {
+            skip("Q-4 后退滚动还原（/usr/lib 仅 \(q4Count) 项）")
+        }
+
+        // 场景2h（F2）：12 预设——新加的混合型与四分行列要真能落地
+        wc.grid.apply(layout: .leftOneRightTwo)
+        try? await Task.sleep(for: .milliseconds(500))
+        let f2Mixed = wc.grid.treePaneCount
+        let f2MixedViews = wc.grid.visiblePanes.count
+        // 左一右二：左边单个窗格纵向贯满，右侧两个上下叠
+        let f2Rects = wc.grid.tree.leafRects()
+        let f2LeftIsSingle = (f2Rects[0]?.h ?? 0) > 0.9
+        record(f2Mixed == 3 && f2MixedViews == 3 && f2LeftIsSingle,
+               "F2 左一右二落地（叶 \(f2Mixed) / 视图 \(f2MixedViews) / 左格贯满=\(f2LeftIsSingle)）")
+
+        wc.grid.apply(layout: .fourRows)
+        try? await Task.sleep(for: .milliseconds(500))
+        record(wc.grid.treePaneCount == 4 && wc.grid.visiblePanes.count == 4,
+               "F2 四行落地（叶 \(wc.grid.treePaneCount) / 视图 \(wc.grid.visiblePanes.count)）")
+
+        wc.grid.apply(layout: .dualH)
+        try? await Task.sleep(for: .milliseconds(300))
 
         // 场景3：任务状态窗——空态必须有说明文字，绝非空白
         let progress = ProgressWindowController.shared
@@ -2426,8 +2633,14 @@ enum UISelfTest {
                 }
                 // dragRegistered 不可省：注入接缝只验落地逻辑，验不出 AppKit 会不会
                 // 把拖拽送到这个钮（要 registerForDraggedTypes 过）
-                record(accepted && gone && inTrash && dragRegistered,
-                       "I-62 拖到垃圾桶钮 → 真移到废纸篓（受理=\(accepted) 源消失=\(gone) 废纸篓有=\(inTrash) 已注册fileURL拖放=\(dragRegistered)）")
+                // 注意：移入走 NSWorkspace（系统代劳，不需要 FDA），「落进废纸篓」才要读 ~/.Trash
+                record(accepted && gone && dragRegistered,
+                       "I-62 拖到垃圾桶钮 → 真移到废纸篓（受理=\(accepted) 源消失=\(gone) 已注册fileURL拖放=\(dragRegistered)）")
+                if Self.trashEnumerationAllowed {
+                    record(inTrash, "I-62 目标项确实落进 ~/.Trash（盘上可见）")
+                } else {
+                    skip("I-62 目标项落进 ~/.Trash（需给 NSpace 授予「完全磁盘访问」，TCC 当前拒绝枚举 ~/.Trash）")
+                }
                 pb.releaseGlobally()
 
                 // ③ 点击 → 在**应用内**导航到 ~/.Trash（走钮真实 action → 甲板出口 → 窗格）
@@ -2458,8 +2671,12 @@ enum UISelfTest {
                 }
                 let trashItemCount = pane.activeTab.model.items.count
                 let onDisk = trashCountOnDisk()
-                record(listed && trashItemCount == onDisk && onDisk > 0,
-                       "I-62 废纸篓内容真被列出（列表 \(trashItemCount) 项 == 盘上 \(onDisk) 项，隐藏=\(pane.activeTab.model.includeHidden)）")
+                if Self.trashEnumerationAllowed {
+                    record(listed && trashItemCount == onDisk && onDisk > 0,
+                           "I-62 废纸篓内容真被列出（列表 \(trashItemCount) 项 == 盘上 \(onDisk) 项，隐藏=\(pane.activeTab.model.includeHidden)）")
+                } else {
+                    skip("I-62 废纸篓内容真被列出（需「完全磁盘访问」，盘上口径当前不可读：\(onDisk)）")
+                }
 
                 // ⑤ Go 菜单有「废纸篓」项且接在 goTrash 上（甲板之外的第二条路，不止一个入口）
                 let goHit = MainMenu.uiTestMenuItem(for: #selector(PaneViewController.goTrash(_:)))
@@ -2645,9 +2862,16 @@ enum UISelfTest {
                 }
                 let back = await pollFS { fs.fileExists(atPath: pbFile.path) }
                 let content = (try? Data(contentsOf: pbFile)) == Data("putback".utf8)
-                record(gone && recorded?.standardizedFileURL.path == pbFile.standardizedFileURL.path
-                       && menuDispatched && back && content,
-                       "I-63 放回原处闭环（删除=\(gone) 台账有记录=\(recorded != nil) 真点条目菜单=\(menuDispatched) 回到原位=\(back) 内容一致=\(content)）")
+                if Self.trashEnumerationAllowed {
+                    record(gone && recorded?.standardizedFileURL.path == pbFile.standardizedFileURL.path
+                           && menuDispatched && back && content,
+                           "I-63 放回原处闭环（删除=\(gone) 台账有记录=\(recorded != nil) 真点条目菜单=\(menuDispatched) 回到原位=\(back) 内容一致=\(content)）")
+                } else {
+                    // 台账半段仍可验（它是 NSpace 自己写的），废纸篓里的条目看不见所以点不到
+                    record(gone && recorded?.standardizedFileURL.path == pbFile.standardizedFileURL.path,
+                           "I-63 删除后台账记下原位置（删除=\(gone) 台账有记录=\(recorded != nil)）")
+                    skip("I-63 放回原处闭环（需「完全磁盘访问」：废纸篓条目不可枚举，无法点中右键菜单）")
+                }
             } else {
                 record(false, "I-63 放回原处闭环（沙箱守卫未过）")
             }
@@ -2763,8 +2987,13 @@ enum UISelfTest {
         // App 非活动时读到的是陈旧值——而「回车不清空」这件事必须无条件成立。
         // 「取消」占第一按钮位后 AppKit 按标题给了它 Escape，回车于是不绑任何按钮（实测）。
         let enterHarmless = confirm?.keyEquivalent != "\r" && cancel?.keyEquivalent == "\u{1b}"
-        record(presented && enterHarmless && confirm?.hasDestructiveAction == true,
-               "I-64 真点「清倒」打开本窗确认，回车不触发清空（弹框=\(presented) 回车无害=\(enterHarmless) 清空键=\(confirm?.keyEquivalent.isEmpty == true ? "空" : "有") 取消键=Esc:\(cancel?.keyEquivalent == "\u{1b}")）")
+        if Self.trashEnumerationAllowed {
+            record(presented && enterHarmless && confirm?.hasDestructiveAction == true,
+                   "I-64 真点「清倒」打开本窗确认，回车不触发清空（弹框=\(presented) 回车无害=\(enterHarmless) 清空键=\(confirm?.keyEquivalent.isEmpty == true ? "空" : "有") 取消键=Esc:\(cancel?.keyEquivalent == "\u{1b}")）")
+        } else {
+            // 未获 FDA 时 App 读不到废纸篓内容 → 判定为空 → 「清倒」钮禁用 → 点不开弹框
+            skip("I-64 真点「清倒」打开本窗确认，回车不触发清空（需「完全磁盘访问」：无授权时废纸篓判空、钮禁用）")
+        }
         if let sheet { capture(sheet, "31b-trash-confirmation") }
 
         let cancelled = cancel != nil
@@ -2773,8 +3002,14 @@ enum UISelfTest {
         let dismissed = await pollFS { window.attachedSheet == nil }
         let after = Set((try? fs.contentsOfDirectory(atPath: TrashLocation.userTrash.path)) ?? [])
         let kept = (try? Data(contentsOf: trashed.appendingPathComponent("keep.txt"))) == payload
-        record(cancelled && dismissed && before == after && kept,
-               "I-64 取消清倒不删除任何项目（真点取消=\(cancelled) 已关闭=\(dismissed) 项目未变=\(before == after) 夹具内容未变=\(kept)）")
+        if Self.trashEnumerationAllowed {
+            record(cancelled && dismissed && before == after && kept,
+                   "I-64 取消清倒不删除任何项目（真点取消=\(cancelled) 已关闭=\(dismissed) 项目未变=\(before == after) 夹具内容未变=\(kept)）")
+        } else {
+            // 弹框没打开，「取消」路径无从验证；但仍可确认夹具原封不动
+            record(kept, "I-64 未清倒时夹具内容原封不动")
+            skip("I-64 取消清倒不删除任何项目（需「完全磁盘访问」，弹框未出现）")
+        }
 
         pane.beginPathEditing()
         let hiddenWhileEditing = !pane.uiTestEmptyTrashButtonVisible && pane.uiTestEmptyTrashButtonWidth == 0
@@ -3500,6 +3735,23 @@ enum UISelfTest {
         // 实时进度落盘（挂死可定位最后到达点；finish 前 record 只在内存，挂死即全丢——I-35 后补仪器）
         try? (lines.joined(separator: "\n") + "\n").data(using: .utf8)?
             .write(to: outDir.appendingPathComponent("progress.txt"))
+    }
+
+    /// 记 SKIP：环境前置不满足（**不是 PASS，也不算 FAIL**）。
+    /// 报告里保留原因；前置满足后同一断言自动回到真判定，真缺陷不会被掩盖。
+    private static func skip(_ message: String) {
+        lines.append("SKIP \(message)")
+        try? (lines.joined(separator: "\n") + "\n").data(using: .utf8)?
+            .write(to: outDir.appendingPathComponent("progress.txt"))
+    }
+
+    /// 本进程能否枚举 `~/.Trash`。
+    /// macOS 对废纸篓有 TCC 保护：未获「完全磁盘访问」时 `contentsOfDirectory` 直接抛
+    /// `Operation not permitted`（实测 python/App 同样被拒）。这与签名方式无关（adhoc 也一样），
+    /// 所以废纸篓的「列内容 / 放回 / 清倒」三条链路在未授权机器上必红。
+    /// 移入废纸篓不受影响——那走 `NSWorkspace.recycle`，由系统代劳。
+    static var trashEnumerationAllowed: Bool {
+        (try? FileManager.default.contentsOfDirectory(atPath: TrashLocation.userTrash.path)) != nil
     }
 
     /// 自渲染截图：无需录屏权限

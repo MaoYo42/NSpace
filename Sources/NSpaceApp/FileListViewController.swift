@@ -149,6 +149,10 @@ final class FileListViewController: NSViewController, FileRevealTarget {
         NotificationCenter.default.addObserver(
             self, selector: #selector(groupingChanged(_:)),
             name: .nspaceGroupingChanged, object: nil)
+        // G1：用户拖列宽 → 上抛标脏（否则重启又回默认宽，用户拖了等于白拖）
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(columnDidResize(_:)),
+            name: NSTableView.columnDidResizeNotification, object: tableView)
 
         emptyLabel.textColor = .secondaryLabelColor
         emptyLabel.alignment = .center
@@ -215,6 +219,82 @@ final class FileListViewController: NSViewController, FileRevealTarget {
         }
         syncSortIndicatorFromModel()   // I-58：列被移除再加回，指示器会丢，须重挂
         tableView.reloadData()
+    }
+
+    // MARK: G1 会话持久化（列宽 / 滚动位置）
+
+    /// 列宽变化上抛（窗格据此标脏落盘）。拖动时高频触发，上层自己做防抖。
+    var onColumnWidthChange: (() -> Void)?
+    /// 待应用的滚动位置：内容还没布局出高度时先存着，等下一轮主循环再落
+    private var pendingScrollY: Double?
+    private var pendingScrollRetries = 0
+
+    /// 当前列宽快照（列 id → 宽）。
+    /// **跳过第一列**：表格用 `firstColumnOnlyAutoresizingStyle`，首列（name）随窗口宽度弹性拉伸，
+    /// 记下来也留不住——恢复后下一次布局就把它冲回去，用户会以为「列宽记忆坏了」。
+    /// 这与 Finder 一致：名称列吃剩余空间，其余列是用户定的固定宽。
+    func columnWidthsSnapshot() -> [String: Double] {
+        var map: [String: Double] = [:]
+        for (i, col) in tableView.tableColumns.enumerated() where i > 0 {
+            map[col.identifier.rawValue] = Double(col.width)
+        }
+        return map
+    }
+
+    /// 应用列宽。必须在该视图的列建好之后调用（rebuildOptionalColumns 会重建列并回默认宽）。
+    /// 小于最小宽度/非法的值直接忽略——宁可回默认宽，也不要出现不可拖动的窄列。
+    func applyColumnWidths(_ widths: [String: Double]) {
+        for col in tableView.tableColumns {
+            guard let w = widths[col.identifier.rawValue], w >= col.minWidth, w.isFinite else { continue }
+            col.width = w
+        }
+    }
+
+    /// 当前滚动偏移（clip view 内容坐标 y）
+    func scrollOffsetY() -> Double {
+        Double(scrollView.contentView.bounds.origin.y)
+    }
+
+    /// 恢复滚动位置。
+    /// 不能直接 scroll：此时表格内容往往还没布局出实际高度，setBoundsOrigin 会被夹到 0，
+    /// 表现就是「重启后明明该在中间却回到顶部」。所以先排队，等能滚动了再落。
+    func restoreScroll(offsetY: Double) {
+        guard offsetY > 1 else { return }
+        pendingScrollY = offsetY
+        pendingScrollRetries = 0
+        applyPendingScrollIfPossible()
+    }
+
+    private func applyPendingScrollIfPossible() {
+        guard let y = pendingScrollY else { return }
+        view.layoutSubtreeIfNeeded()
+        let visibleH = scrollView.contentView.bounds.height
+        let maxY = max(0, tableView.frame.height - visibleH)
+        // 要等滚动范围**长到目标位置**，不是「能滚就行」。
+        // 刚切目录时表格还挂着上一个目录的行数（几十行的旧高度也 > 1），
+        // 按旧高度落点会把 330 落成 26——用户看到的是「退回上一级，视野丢了」。
+        // 目录内容是异步读的，按 50ms 间隔最多试 40 次（2s）。
+        guard maxY + 2 >= y else {
+            pendingScrollRetries += 1
+            if pendingScrollRetries < 40 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                    self?.applyPendingScrollIfPossible()
+                }
+            } else {
+                // 等不到了（内容本来就不够高）：落到能给到的最大值，至少别跳回顶部
+                pendingScrollY = nil
+                scrollView.contentView.scroll(to: NSPoint(x: 0, y: maxY))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
+            return
+        }
+        pendingScrollY = nil
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: min(y, maxY)))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
+    @objc private func columnDidResize(_ note: Notification) {
+        onColumnWidthChange?()
     }
 
     /// 行高随字号（大字号给更高行高避免裁切）：<13 → 22，<15 → 24，<17 → 28，其余 32。
