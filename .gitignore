@@ -6,3 +6,6 @@ build/
 Support/icon.iconset/
 .impeccable/
 .sanitize-terms
+
+# local workbuddy notes
+.workbuddy/
